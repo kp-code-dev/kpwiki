@@ -6,10 +6,15 @@ import { unstable_cache } from 'next/cache'
 const getPagesSitemap = unstable_cache(
   async () => {
     const payload = await getPayload({ config })
-    const SITE_URL =
+    const rawSiteUrl =
       process.env.NEXT_PUBLIC_SERVER_URL ||
-      process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-      'https://example.com'
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : 'https://kpwiki.vercel.app')
+    const trimmedSiteUrl = rawSiteUrl.replace(/\/+$/, '')
+    const SITE_URL = /^https?:\/\//i.test(trimmedSiteUrl)
+      ? trimmedSiteUrl
+      : `https://${trimmedSiteUrl}`
 
     const results = await payload.find({
       collection: 'pages',
@@ -33,14 +38,60 @@ const getPagesSitemap = unstable_cache(
 
     const defaultSitemap = [
       {
-        loc: `${SITE_URL}/search`,
+        loc: `${SITE_URL}/`,
         lastmod: dateFallback,
       },
       {
-        loc: `${SITE_URL}/posts`,
+        loc: `${SITE_URL}/games`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/platforms`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/guides`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/about`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/faqs`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/help-center`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/contact-us`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/privacy-policy`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/terms`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/dmca-policy`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/sitemap`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/search`,
         lastmod: dateFallback,
       },
     ]
+
+    const defaultLocs = new Set(defaultSitemap.map((item) => item.loc))
 
     const sitemap = results.docs
       ? results.docs
@@ -51,6 +102,7 @@ const getPagesSitemap = unstable_cache(
               lastmod: page.updatedAt || dateFallback,
             }
           })
+          .filter((item) => !defaultLocs.has(item.loc))
       : []
 
     return [...defaultSitemap, ...sitemap]
