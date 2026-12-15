@@ -186,6 +186,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
               alt={featuredGame!.title}
               fill
               priority
+              loading="eager"
               sizes="100vw"
               className="object-cover object-center opacity-45"
             />

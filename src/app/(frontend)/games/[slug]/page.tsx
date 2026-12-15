@@ -168,44 +168,28 @@ async function resolveGameData(slug: string) {
       ? dbGame.platforms
       : igdbGame?.platforms || []
 
+  const currentSlug = dbGame?.slug || igdbGame!.slug
+  const developer = dbGame?.developer || igdbGame?.developer || null
+  const publisher = dbGame?.publisher || igdbGame?.publisher || null
   const franchise = dbGame?.franchise || igdbGame?.franchise || null
   const series = dbGame?.series || igdbGame?.series || null
 
-  // Curated Related / Series Games from Payload DB
-  let relatedDbGames: Game[] = []
-  if (dbGame?.relatedGames && dbGame.relatedGames.length > 0) {
-    relatedDbGames = dbGame.relatedGames.filter(
-      (item): item is Game => typeof item === 'object' && item !== null,
-    )
-  }
+  const SUGGESTION_SELECT = {
+    title: true,
+    slug: true,
+    igdbId: true,
+    bannerUrl: true,
+    coverUrl: true,
+    screenshots: true,
+    rating: true,
+    releaseDate: true,
+    genres: true,
+  } as const
 
-  // If no manually linked related games, check if DB has other games sharing the same franchise/series or genres
-  if (relatedDbGames.length === 0 && (franchise || series || genres.length > 0)) {
-    const orFilters: Where[] = []
-    if (franchise) orFilters.push({ franchise: { equals: franchise } })
-    if (series) orFilters.push({ series: { equals: series } })
-    if (genres[0]) orFilters.push({ genres: { contains: genres[0] } })
-
-    if (orFilters.length > 0) {
-      const relatedQuery = await payload.find({
-        collection: 'games',
-        where: {
-          and: [
-            { slug: { not_equals: dbGame?.slug || igdbGame!.slug } },
-            { or: orFilters },
-          ],
-        },
-        limit: 4,
-        depth: 1,
-      })
-      relatedDbGames = relatedQuery.docs
-    }
-  }
-
-  const relatedCards: MappedSimilarGame[] = relatedDbGames.map((rg) => ({
+  const mapSuggestion = (rg: Partial<Game>): MappedSimilarGame => ({
     igdbId: rg.igdbId ?? undefined,
-    title: rg.title,
-    slug: rg.slug,
+    title: rg.title || 'Untitled',
+    slug: rg.slug || '',
     bannerUrl:
       resolveMediaUrl(rg.bannerImage) ||
       rg.bannerUrl ||
@@ -217,10 +201,95 @@ async function resolveGameData(slug: string) {
     rating: rg.rating ?? undefined,
     releaseYear: rg.releaseDate ? new Date(rg.releaseDate).getFullYear() : undefined,
     genres: (rg.genres || []).slice(0, 2).join(', '),
-  }))
+  })
 
-  // IGDB Similar Games (stored in DB or live from IGDB)
-  const rawSimilar: MappedSimilarGame[] =
+  // Curated Related / Series Games from Payload DB
+  let manualRelated: Game[] = []
+  if (dbGame?.relatedGames && dbGame.relatedGames.length > 0) {
+    manualRelated = dbGame.relatedGames.filter(
+      (item): item is Game => typeof item === 'object' && item !== null,
+    )
+  }
+
+  // Parallel indexed queries for Same Company (Developer / Publisher) & Same Genres / Franchise
+  let sameCompanyDocs: Game[] = []
+  let sameGenreDocs: Game[] = []
+
+  try {
+    const companyFilters: Where[] = []
+    if (developer) companyFilters.push({ developer: { equals: developer } })
+    if (publisher) companyFilters.push({ publisher: { equals: publisher } })
+
+    const genreOrFranchiseFilters: Where[] = []
+    if (franchise) genreOrFranchiseFilters.push({ franchise: { equals: franchise } })
+    if (series) genreOrFranchiseFilters.push({ series: { equals: series } })
+    if (genres.length > 0) genreOrFranchiseFilters.push({ genres: { in: genres } })
+
+    const [companyRes, genreRes] = await Promise.all([
+      companyFilters.length > 0
+        ? payload.find({
+            collection: 'games',
+            where: {
+              and: [{ slug: { not_equals: currentSlug } }, { or: companyFilters }],
+            },
+            sort: '-rating',
+            limit: 4,
+            depth: 0,
+            pagination: false,
+            select: SUGGESTION_SELECT,
+          })
+        : Promise.resolve({ docs: [] as Game[] }),
+      manualRelated.length === 0 && genreOrFranchiseFilters.length > 0
+        ? payload.find({
+            collection: 'games',
+            where: {
+              and: [{ slug: { not_equals: currentSlug } }, { or: genreOrFranchiseFilters }],
+            },
+            sort: '-rating',
+            limit: 12,
+            depth: 0,
+            pagination: false,
+            select: SUGGESTION_SELECT,
+          })
+        : Promise.resolve({ docs: [] as Game[] }),
+    ])
+
+    sameCompanyDocs = companyRes.docs as Game[]
+    sameGenreDocs = genreRes.docs as Game[]
+  } catch (err) {
+    console.error('[/games/[slug]] Suggestion query failed:', err)
+  }
+
+  const sameCompanyCards: MappedSimilarGame[] = sameCompanyDocs
+    .filter((d) => Boolean(d.slug))
+    .slice(0, 4)
+    .map(mapSuggestion)
+
+  const companySlugSet = new Set(sameCompanyCards.map((c) => c.slug))
+
+  // Rank genre/franchise matches by overlap count + rating, excluding currentSlug and sameCompanyCards
+  const targetGenresLower = new Set(genres.map((g) => g.toLowerCase()))
+  const rankedRelatedDocs =
+    manualRelated.length > 0
+      ? manualRelated
+      : [...sameGenreDocs]
+          .filter((d) => d.slug && d.slug !== currentSlug && !companySlugSet.has(d.slug))
+          .sort((a, b) => {
+            const aOverlap = (a.genres || []).filter((g) =>
+              targetGenresLower.has(g.toLowerCase()),
+            ).length
+            const bOverlap = (b.genres || []).filter((g) =>
+              targetGenresLower.has(g.toLowerCase()),
+            ).length
+            if (bOverlap !== aOverlap) return bOverlap - aOverlap
+            return Number(b.rating || 0) - Number(a.rating || 0)
+          })
+          .slice(0, 4)
+
+  const relatedCards: MappedSimilarGame[] = rankedRelatedDocs.map(mapSuggestion)
+
+  // Merge Same Company + Same Genres/Franchise + IGDB Similar Games into one deduplicated "Similar Games You May Like" list
+  const igdbSimilar: MappedSimilarGame[] =
     dbGame?.similarGames && dbGame.similarGames.length > 0
       ? dbGame.similarGames.map((sg) => ({
           igdbId: sg.igdbId ?? undefined,
@@ -234,20 +303,19 @@ async function resolveGameData(slug: string) {
         }))
       : igdbGame?.similarGames || []
 
-  // Deduplicate similar games against current slug and relatedCards
-  const seenSlugs = new Set<string>([
-    dbGame?.slug || igdbGame!.slug,
-    ...relatedCards.map((c) => c.slug),
-  ])
-  const similarGames = rawSimilar.filter((sg) => {
-    if (!sg.slug || seenSlugs.has(sg.slug)) return false
-    seenSlugs.add(sg.slug)
-    return true
-  })
+  const seenSlugs = new Set<string>([currentSlug])
+  const similarGames: MappedSimilarGame[] = []
+
+  for (const item of [...relatedCards, ...sameCompanyCards, ...igdbSimilar]) {
+    if (!item.slug || seenSlugs.has(item.slug)) continue
+    seenSlugs.add(item.slug)
+    similarGames.push(item)
+    if (similarGames.length >= 8) break
+  }
 
   return {
     title: dbGame?.title || igdbGame!.title,
-    slug: dbGame?.slug || igdbGame!.slug,
+    slug: currentSlug,
     igdbId: dbGame?.igdbId ?? igdbGame?.igdbId ?? null,
     cloudinaryPublicId: dbGame?.cloudinaryPublicId || null,
     bannerCoverUrl,
@@ -259,14 +327,13 @@ async function resolveGameData(slug: string) {
     additionalNotes,
     releaseDate: dbGame?.releaseDate || igdbGame?.releaseDate || null,
     rating: dbGame?.rating ?? igdbGame?.rating ?? null,
-    developer: dbGame?.developer || igdbGame?.developer || null,
-    publisher: dbGame?.publisher || igdbGame?.publisher || null,
+    developer,
+    publisher,
     franchise,
     series,
     genres,
     platforms,
     featured: Boolean(dbGame?.featured),
-    relatedCards,
     similarGames,
   }
 }
@@ -533,34 +600,7 @@ export default async function GameDetailsPage({ params }: Props) {
           {/* Screenshots Gallery */}
           <GameScreenshotsGallery screenshots={game.screenshots} title={game.title} />
 
-          {/* Related / Same Series Games from KPWiki */}
-          {game.relatedCards.length > 0 && (
-            <section className="rounded-2xl border border-white/10 bg-[#0d1118] p-6 sm:p-8">
-              <div className="mb-6 flex items-center justify-between">
-                <h2 className="flex items-center gap-2.5 text-base font-black uppercase tracking-wider text-white sm:text-lg">
-                  <span className="inline-block h-5 w-1 rounded-full bg-red-500" />
-                  <FiFolder className="text-red-500" />
-                  {game.series || game.franchise
-                    ? `More in ${game.series || game.franchise} & Related`
-                    : 'Related Games on KPWiki'}
-                </h2>
-                <Link
-                  href="/games"
-                  className="text-xs font-bold text-red-500 hover:text-red-400"
-                >
-                  VIEW ALL →
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {game.relatedCards.map((item) => (
-                  <LandscapeGameCard key={item.slug} item={item} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* IGDB Similar Games */}
+          {/* Similar Games You May Like */}
           {game.similarGames.length > 0 && (
             <section className="rounded-2xl border border-white/10 bg-[#0d1118] p-6 sm:p-8">
               <div className="mb-6 flex items-center justify-between">

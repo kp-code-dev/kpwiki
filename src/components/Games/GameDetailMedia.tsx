@@ -22,6 +22,7 @@ export function GameBannerHeroImage({
         alt={`${title} cover banner`}
         fill
         priority
+        loading="eager"
         quality={100}
         sizes="100vw"
         className="object-cover object-center"

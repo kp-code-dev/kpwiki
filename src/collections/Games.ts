@@ -38,6 +38,7 @@ export const Games: CollectionConfig = {
       name: 'title',
       type: 'text',
       required: true,
+      index: true,
       label: 'Game Title',
     },
     {
@@ -82,12 +83,14 @@ export const Games: CollectionConfig = {
                 {
                   name: 'developer',
                   type: 'text',
+                  index: true,
                   label: 'Developer',
                   admin: { width: '50%' },
                 },
                 {
                   name: 'publisher',
                   type: 'text',
+                  index: true,
                   label: 'Publisher',
                   admin: { width: '50%' },
                 },
@@ -99,6 +102,7 @@ export const Games: CollectionConfig = {
                 {
                   name: 'franchise',
                   type: 'text',
+                  index: true,
                   label: 'Franchise',
                   admin: {
                     width: '50%',
@@ -108,6 +112,7 @@ export const Games: CollectionConfig = {
                 {
                   name: 'series',
                   type: 'text',
+                  index: true,
                   label: 'Series / Collection',
                   admin: {
                     width: '50%',
@@ -122,6 +127,7 @@ export const Games: CollectionConfig = {
                 {
                   name: 'releaseDate',
                   type: 'date',
+                  index: true,
                   label: 'Release Date',
                   admin: { width: '50%' },
                 },
@@ -143,6 +149,7 @@ export const Games: CollectionConfig = {
               name: 'platforms',
               type: 'select',
               hasMany: true,
+              index: true,
               label: 'Platforms',
               options: [
                 { label: 'PC (Windows)', value: 'pc' },
@@ -159,6 +166,7 @@ export const Games: CollectionConfig = {
               name: 'genres',
               type: 'text',
               hasMany: true,
+              index: true,
               label: 'Genres',
               admin: {
                 description: 'Press Enter after typing each genre (e.g. Action, RPG, Adventure).',
@@ -370,9 +378,33 @@ export const Games: CollectionConfig = {
       name: 'featured',
       type: 'checkbox',
       defaultValue: false,
+      index: true,
       label: 'Featured Game (Game of the Week)',
       admin: {
         position: 'sidebar',
+      },
+    },
+    {
+      name: 'curatedScore',
+      type: 'number',
+      min: 0,
+      max: 100,
+      index: true,
+      label: 'Curated Score (0–100)',
+      admin: {
+        position: 'sidebar',
+        description: 'AI + metadata quality score used to rank Popular / Curated games.',
+      },
+    },
+    {
+      name: 'curatedByAi',
+      type: 'checkbox',
+      defaultValue: false,
+      index: true,
+      label: 'Curated by AI',
+      admin: {
+        position: 'sidebar',
+        description: 'Automatically checked when scored by AI.',
       },
     },
   ],

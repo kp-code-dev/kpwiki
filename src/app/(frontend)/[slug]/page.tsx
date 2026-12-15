@@ -13,6 +13,26 @@ import { generateMeta } from '@/utilities/generateMeta'
 import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 
+const RESERVED_SLUGS = new Set([
+  'home',
+  'games',
+  'about',
+  'faqs',
+  'guides',
+  'platforms',
+  'popular-games',
+  'upcoming-games',
+  'contact-us',
+  'help-center',
+  'privacy-policy',
+  'terms',
+  'terms-of-service',
+  'dmca-policy',
+  'sitemap',
+  'posts',
+  'search',
+])
+
 export async function generateStaticParams() {
   const payload = await getPayload({ config: configPromise })
   const pages = await payload.find({
@@ -28,7 +48,7 @@ export async function generateStaticParams() {
 
   const params = pages.docs
     ?.filter((doc) => {
-      return doc.slug !== 'home'
+      return Boolean(doc.slug) && !RESERVED_SLUGS.has(doc.slug!)
     })
     .map(({ slug }) => {
       return { slug }

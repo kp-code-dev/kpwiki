@@ -3,23 +3,30 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'paylo
 import { revalidatePath } from 'next/cache'
 import type { Game } from '../../../payload-types'
 
+function safeRevalidatePath(path: string) {
+  try {
+    revalidatePath(path)
+  } catch {
+    // Runs outside Next.js request/server context (e.g. standalone CLI scripts)
+  }
+}
+
 export const revalidateGame: CollectionAfterChangeHook = ({
   doc,
   previousDoc,
   req: { payload, context },
 }) => {
-  if (!context.disableRevalidate) {
+  if (!context?.disableRevalidate) {
     payload.logger.info('Revalidating games pages')
 
-    // Refresh games listing
-    revalidatePath('/games')
+    safeRevalidatePath('/games')
 
-    // Refresh current game detail page
-    revalidatePath(`/games/${doc.slug}`)
+    if (doc?.slug) {
+      safeRevalidatePath(`/games/${doc.slug}`)
+    }
 
-    // Refresh previous slug if it changed
     if (previousDoc?.slug && previousDoc.slug !== doc.slug) {
-      revalidatePath(`/games/${previousDoc.slug}`)
+      safeRevalidatePath(`/games/${previousDoc.slug}`)
     }
   }
 
@@ -30,13 +37,13 @@ export const revalidateDelete: CollectionAfterDeleteHook<Game> = ({
   doc,
   req: { payload, context },
 }) => {
-  if (!context.disableRevalidate) {
+  if (!context?.disableRevalidate) {
     payload.logger.info('Revalidating deleted game')
 
-    revalidatePath('/games')
+    safeRevalidatePath('/games')
 
     if (doc?.slug) {
-      revalidatePath(`/games/${doc.slug}`)
+      safeRevalidatePath(`/games/${doc.slug}`)
     }
   }
 

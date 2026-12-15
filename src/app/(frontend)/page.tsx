@@ -7,17 +7,25 @@ export const revalidate = 60
 export default async function Page() {
   const payload = await getPayload({ config: configPromise })
 
-  // Fetch all games (limit 50, sorted by newest)
-  const { docs: games } = await payload.find({
-    collection: 'games',
-    limit: 50,
-    sort: '-createdAt',
-    depth: 1,
-  })
+  // Fetch top curated games and the featured Game of the Week in parallel
+  const [{ docs: games }, { docs: featuredDocs }] = await Promise.all([
+    payload.find({
+      collection: 'games',
+      limit: 50,
+      sort: '-curatedScore',
+      depth: 1,
+    }),
+    payload.find({
+      collection: 'games',
+      where: { featured: { equals: true } },
+      limit: 1,
+      sort: '-updatedAt',
+      depth: 1,
+    }),
+  ])
 
-  // Featured game = first game with featured=true, else first game
-  const featuredGame =
-    (games.find((g) => g.featured === true) ?? games[0]) || null
+  // Featured game = game with featured=true, else first game
+  const featuredGame = featuredDocs[0] ?? games[0] ?? null
 
   return <HomePage games={games} featuredGame={featuredGame} />
 }

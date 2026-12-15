@@ -940,6 +940,14 @@ export interface Game {
    */
   syncFromIGDB?: boolean | null;
   featured?: boolean | null;
+  /**
+   * AI + metadata quality score used to rank Popular / Curated games.
+   */
+  curatedScore?: number | null;
+  /**
+   * Automatically checked when scored by AI.
+   */
+  curatedByAi?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1636,6 +1644,8 @@ export interface GamesSelect<T extends boolean = true> {
   igdbId?: T;
   syncFromIGDB?: T;
   featured?: T;
+  curatedScore?: T;
+  curatedByAi?: T;
   updatedAt?: T;
   createdAt?: T;
 }

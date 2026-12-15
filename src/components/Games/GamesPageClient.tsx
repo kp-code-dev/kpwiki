@@ -2,12 +2,13 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { CldImage } from 'next-cloudinary'
 
-import type { Game, Media } from '@/payload-types'
+import type { Game } from '@/payload-types'
 import gamesCollage from '@/assets/games-college.png'
+import { PageWheelPagination } from '@/components/Games/PageWheelPagination'
 
 import {
   FiSearch,
@@ -15,8 +16,6 @@ import {
   FiGrid,
   FiList,
   FiChevronDown,
-  FiChevronLeft,
-  FiChevronRight,
   FiX,
   FiStar,
   FiLayers,
@@ -33,13 +32,22 @@ import {
   FiActivity,
   FiEye,
   FiRotateCcw,
+  FiAlertTriangle,
+  FiArrowUp,
 } from 'react-icons/fi'
 import { FaAndroid, FaApple, FaFire, FaGamepad, FaPlaystation, FaXbox } from 'react-icons/fa'
 import { BsNintendoSwitch } from 'react-icons/bs'
 
 type Props = {
   games: Game[]
+  totalDocs: number
+  totalPages: number
+  currentPage: number
+  featuredGame: Game | null
+  error?: string | null
 }
+
+const PAGE_SIZE = 50
 
 const categories = [
   { label: 'All Games', slug: 'all', icon: FiGrid },
@@ -60,303 +68,186 @@ const platformOptions = [
 ]
 
 const genreOptions = [
-  { label: 'Action', match: 'action', icon: FiZap },
-  { label: 'Adventure', match: 'adventure', icon: FiCompass },
-  { label: 'RPG', match: 'role-playing', altMatch: 'rpg', icon: FiBookOpen },
-  { label: 'Shooter', match: 'shooter', icon: FiTarget },
-  { label: 'Racing', match: 'racing', icon: FiActivity },
-  { label: 'Strategy', match: 'strategy', icon: FiCpu },
-  { label: 'Puzzle', match: 'puzzle', icon: FiEye },
-  { label: 'Sport', match: 'sport', icon: FiAward },
+  { label: 'Action', icon: FiZap },
+  { label: 'Adventure', icon: FiCompass },
+  { label: 'RPG', icon: FiBookOpen },
+  { label: 'Shooter', icon: FiTarget },
+  { label: 'Racing', icon: FiActivity },
+  { label: 'Strategy', icon: FiCpu },
+  { label: 'Puzzle', icon: FiEye },
+  { label: 'Sport', icon: FiAward },
 ]
 
-const PAGE_SIZE = 20
-
-function getPaginationItems(currentPage: number, totalPages: number): (number | 'ellipsis')[] {
-  if (totalPages <= 8) {
-    return Array.from({ length: totalPages }, (_, idx) => idx + 1)
-  }
-
-  if (currentPage <= 3 || currentPage >= totalPages - 2) {
-    return [1, 2, 3, 4, 'ellipsis', totalPages - 2, totalPages - 1, totalPages]
-  }
-
-  if (currentPage === 4) {
-    return [1, 2, 3, 4, 5, 'ellipsis', totalPages - 2, totalPages - 1, totalPages]
-  }
-
-  if (currentPage === totalPages - 3) {
-    return [
-      1,
-      2,
-      3,
-      'ellipsis',
-      totalPages - 4,
-      totalPages - 3,
-      totalPages - 2,
-      totalPages - 1,
-      totalPages,
-    ]
-  }
-
-  return [
-    1,
-    2,
-    'ellipsis',
-    currentPage - 1,
-    currentPage,
-    currentPage + 1,
-    'ellipsis',
-    totalPages - 1,
-    totalPages,
-  ]
+function getPortraitCover(game: Game): string | null {
+  if (game.coverUrl) return game.coverUrl
+  if (game.bannerUrl) return game.bannerUrl
+  if (game.screenshots?.[0]?.url) return game.screenshots[0].url
+  return null
 }
 
-export default function GamesPageClient({ games }: Props) {
+function getLandscapeCover(game: Game): string | null {
+  if (game.bannerUrl) return game.bannerUrl
+  if (game.screenshots?.[0]?.url) return game.screenshots[0].url
+  if (game.coverUrl) return game.coverUrl
+  return null
+}
+
+export default function GamesPageClient({
+  games,
+  totalDocs,
+  totalPages,
+  currentPage,
+  featuredGame,
+  error,
+}: Props) {
+  const router = useRouter()
   const searchParams = useSearchParams()
+  const [isPending, startTransition] = useTransition()
 
-  const [search, setSearch] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState('all')
-  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([])
-  const [selectedGenres, setSelectedGenres] = useState<string[]>([])
-  const [view, setView] = useState<'grid' | 'list'>('grid')
-  const [sort, setSort] = useState('rating')
-  const [modalOpen, setModalOpen] = useState(false)
-  const [page, setPage] = useState(1)
-
-  const [releaseYear, setReleaseYear] = useState('')
-  const [minRating, setMinRating] = useState('')
-  const [developer, setDeveloper] = useState('')
-  const [publisher, setPublisher] = useState('')
-  const [featuredOnly, setFeaturedOnly] = useState(false)
-
-  // Sync URL query params (?category=..., ?platform=..., ?genre=..., ?q=...)
-  useEffect(() => {
-    const qParam = searchParams.get('q')
-    const catParam = searchParams.get('category')
-    const platParam = searchParams.get('platform')
-    const genreParam = searchParams.get('genre')
-
-    if (qParam !== null) setSearch(qParam)
-    if (catParam && categories.some((c) => c.slug === catParam)) {
-      setSelectedCategory(catParam)
-    }
-    if (platParam) {
-      setSelectedPlatforms([platParam.toLowerCase()])
-    }
-    if (genreParam) {
-      setSelectedGenres([genreParam])
-    }
-    setPage(1)
+  // Read current active filters from URL searchParams
+  const urlQ = searchParams.get('q') || ''
+  const selectedCategory = searchParams.get('category') || 'all'
+  const selectedPlatforms = useMemo(() => {
+    const raw = searchParams.get('platform') || ''
+    return raw ? raw.split(',').filter(Boolean) : []
   }, [searchParams])
+  const selectedGenres = useMemo(() => {
+    const raw = searchParams.get('genre') || ''
+    return raw ? raw.split(',').filter(Boolean) : []
+  }, [searchParams])
+  const sort = searchParams.get('sort') || 'curated'
+  const urlYear = searchParams.get('year') || ''
+  const urlMinRating = searchParams.get('minRating') || ''
+  const urlDeveloper = searchParams.get('developer') || ''
+  const urlPublisher = searchParams.get('publisher') || ''
+  const urlFeatured = searchParams.get('featured') === 'true'
 
-  const toggleValue = (
-    value: string,
-    selected: string[],
-    setSelected: (values: string[]) => void,
+  const [searchInput, setSearchInput] = useState(urlQ)
+  const [view, setView] = useState<'grid' | 'list'>('grid')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowBackToTop(window.scrollY > 400)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Modal draft state
+  const [releaseYear, setReleaseYear] = useState(urlYear)
+  const [minRating, setMinRating] = useState(urlMinRating)
+  const [developer, setDeveloper] = useState(urlDeveloper)
+  const [publisher, setPublisher] = useState(urlPublisher)
+  const [featuredOnly, setFeaturedOnly] = useState(urlFeatured)
+
+  useEffect(() => {
+    setSearchInput(urlQ)
+  }, [urlQ])
+
+  useEffect(() => {
+    setReleaseYear(urlYear)
+    setMinRating(urlMinRating)
+    setDeveloper(urlDeveloper)
+    setPublisher(urlPublisher)
+    setFeaturedOnly(urlFeatured)
+  }, [urlYear, urlMinRating, urlDeveloper, urlPublisher, urlFeatured])
+
+  const updateParams = (
+    updates: Record<string, string | null>,
+    options: { resetPage?: boolean; scrollTop?: boolean } = { resetPage: true },
   ) => {
-    setPage(1)
-    setSelected(
-      selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value],
-    )
-  }
+    const next = new URLSearchParams(searchParams.toString())
 
-  const filteredGames = useMemo(() => {
-    let result = [...games]
-
-    if (search.trim()) {
-      const query = search.toLowerCase()
-      result = result.filter((game) =>
-        [
-          game.title,
-          game.shortDescription,
-          game.developer,
-          game.publisher,
-          game.franchise,
-          game.series,
-          ...(game.genres || []),
-          ...(game.platforms || []),
-        ]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(query)),
-      )
-    }
-
-    if (selectedPlatforms.length) {
-      result = result.filter((game) =>
-        selectedPlatforms.some((platformVal) =>
-          (game.platforms || []).some((p) => String(p).toLowerCase() === platformVal.toLowerCase()),
-        ),
-      )
-    }
-
-    if (selectedGenres.length) {
-      result = result.filter((game) =>
-        selectedGenres.some((selectedLabel) => {
-          const opt = genreOptions.find(
-            (g) => g.label.toLowerCase() === selectedLabel.toLowerCase(),
-          )
-          return (game.genres || []).some((item) => {
-            const lower = String(item).toLowerCase()
-            if (opt) {
-              return (
-                lower.includes(opt.match) ||
-                (opt.altMatch ? lower.includes(opt.altMatch) : false) ||
-                lower.includes(selectedLabel.toLowerCase())
-              )
-            }
-            return lower.includes(selectedLabel.toLowerCase())
-          })
-        }),
-      )
-    }
-
-    if (selectedCategory === 'popular') {
-      result = result.filter((game) => Number(game.rating || 0) >= 8.2)
-    } else if (selectedCategory === 'top-rated') {
-      result = result.filter((game) => Number(game.rating || 0) >= 8.8)
-    } else if (selectedCategory === 'upcoming') {
-      const upcoming = result.filter(
-        (game) => game.releaseDate && new Date(game.releaseDate) > new Date(),
-      )
-      // Fallback to newest releases if no strictly future dates are in DB
-      if (upcoming.length > 0) {
-        result = upcoming
+    for (const [key, val] of Object.entries(updates)) {
+      if (!val) {
+        next.delete(key)
       } else {
-        result = [...result].sort(
-          (a, b) =>
-            new Date(b.releaseDate || 0).getTime() - new Date(a.releaseDate || 0).getTime(),
-        )
+        next.set(key, val)
       }
     }
 
-    if (releaseYear) {
-      result = result.filter(
-        (game) =>
-          game.releaseDate && new Date(game.releaseDate).getFullYear() === Number(releaseYear),
-      )
+    if (options.resetPage !== false) {
+      next.delete('page')
     }
 
-    if (minRating) {
-      result = result.filter((game) => Number(game.rating || 0) >= Number(minRating))
-    }
+    const qs = next.toString()
+    startTransition(() => {
+      router.push(qs ? `/games?${qs}` : '/games', { scroll: Boolean(options.scrollTop) })
+    })
+  }
 
-    if (developer.trim()) {
-      result = result.filter((game) =>
-        String(game.developer || '')
-          .toLowerCase()
-          .includes(developer.toLowerCase()),
-      )
-    }
+  // Debounced search push (400ms)
+  useEffect(() => {
+    if (searchInput.trim() === urlQ.trim()) return
+    const timer = setTimeout(() => {
+      updateParams({ q: searchInput.trim() || null })
+    }, 400)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput])
 
-    if (publisher.trim()) {
-      result = result.filter((game) =>
-        String(game.publisher || '')
-          .toLowerCase()
-          .includes(publisher.toLowerCase()),
-      )
-    }
-
-    if (featuredOnly) {
-      result = result.filter((game) => Boolean(game.featured))
-    }
-
-    if (sort === 'rating') {
-      result.sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0))
-    } else if (sort === 'newest') {
-      result.sort(
-        (a, b) =>
-          new Date(b.releaseDate || b.createdAt).getTime() -
-          new Date(a.releaseDate || a.createdAt).getTime(),
-      )
-    } else if (sort === 'oldest') {
-      result.sort(
-        (a, b) =>
-          new Date(a.releaseDate || a.createdAt).getTime() -
-          new Date(b.releaseDate || b.createdAt).getTime(),
-      )
-    } else if (sort === 'title') {
-      result.sort((a, b) => a.title.localeCompare(b.title))
-    }
-
-    return result
-  }, [
-    games,
-    search,
-    selectedCategory,
-    selectedPlatforms,
-    selectedGenres,
-    releaseYear,
-    minRating,
-    developer,
-    publisher,
-    featuredOnly,
-    sort,
-  ])
-
-  const totalPages = Math.max(1, Math.ceil(filteredGames.length / PAGE_SIZE))
-  const currentPage = Math.min(page, totalPages)
-  const paginatedGames = filteredGames.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  )
-  const paginationItems = useMemo(
-    () => getPaginationItems(currentPage, totalPages),
-    [currentPage, totalPages],
-  )
+  const toggleMultiParam = (key: 'platform' | 'genre', value: string, currentList: string[]) => {
+    const exists = currentList.includes(value)
+    const updated = exists
+      ? currentList.filter((item) => item !== value)
+      : [...currentList, value]
+    updateParams({ [key]: updated.length > 0 ? updated.join(',') : null })
+  }
 
   const goToPage = (nextPage: number) => {
-    setPage(nextPage)
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
+    updateParams(
+      { page: nextPage <= 1 ? null : String(nextPage) },
+      { resetPage: false, scrollTop: true },
+    )
   }
 
   const resetAll = () => {
-    setSearch('')
-    setSelectedCategory('all')
-    setSelectedPlatforms([])
-    setSelectedGenres([])
+    setSearchInput('')
     setReleaseYear('')
     setMinRating('')
     setDeveloper('')
     setPublisher('')
     setFeaturedOnly(false)
-    setPage(1)
+    startTransition(() => {
+      router.push('/games', { scroll: true })
+    })
+  }
+
+  const applyAdvancedFilters = () => {
+    setModalOpen(false)
+    updateParams({
+      year: releaseYear.trim() || null,
+      minRating: minRating || null,
+      developer: developer.trim() || null,
+      publisher: publisher.trim() || null,
+      featured: featuredOnly ? 'true' : null,
+    })
   }
 
   const activeAdvancedFilters = [
-    releaseYear,
-    minRating,
-    developer,
-    publisher,
-    featuredOnly ? 'featured' : '',
+    urlYear,
+    urlMinRating,
+    urlDeveloper,
+    urlPublisher,
+    urlFeatured ? 'featured' : '',
   ].filter(Boolean).length
 
-  const featuredGame = useMemo(
-    () => games.find((g) => g.featured) || games[0] || null,
-    [games],
-  )
-
-  const getLandscapeCover = (game: Game) => {
-    if (game.bannerImage && typeof game.bannerImage === 'object' && (game.bannerImage as Media).url) {
-      return (game.bannerImage as Media).url!
-    }
-    if (game.bannerUrl) return game.bannerUrl
-    if (game.screenshots?.[0]?.url) return game.screenshots[0].url
-    if (game.coverImage && typeof game.coverImage === 'object' && (game.coverImage as Media).url) {
-      return (game.coverImage as Media).url!
-    }
-    if (game.coverUrl) return game.coverUrl
-    return null
-  }
+  const hasAnyFilter =
+    Boolean(urlQ) ||
+    selectedCategory !== 'all' ||
+    selectedPlatforms.length > 0 ||
+    selectedGenres.length > 0 ||
+    activeAdvancedFilters > 0
 
   return (
     <main className="min-h-screen bg-[#07090e] px-4 py-8 text-white sm:px-6 lg:px-10">
       <div className="mx-auto max-w-[1440px]">
         <div className="grid items-start gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-          {/* ─── LEFT SIDEBAR ─────────────────────────────────────────── */}
-          <aside className="order-2 space-y-7 lg:order-1">
+          {/* ─── LEFT SIDEBAR (STICKY ON DESKTOP) ────────────────────── */}
+          <aside className="order-2 space-y-7 lg:order-1 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-2">
             {/* Categories */}
             <section>
               <div className="mb-3 flex items-center gap-2">
@@ -370,10 +261,7 @@ export default function GamesPageClient({ games }: Props) {
                   <button
                     key={slug}
                     type="button"
-                    onClick={() => {
-                      setSelectedCategory(slug)
-                      setPage(1)
-                    }}
+                    onClick={() => updateParams({ category: slug === 'all' ? null : slug })}
                     className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
                       selectedCategory === slug
                         ? 'border border-red-500/30 bg-red-500/15 font-bold text-red-500'
@@ -405,7 +293,7 @@ export default function GamesPageClient({ games }: Props) {
                     <input
                       type="checkbox"
                       checked={selectedPlatforms.includes(value)}
-                      onChange={() => toggleValue(value, selectedPlatforms, setSelectedPlatforms)}
+                      onChange={() => toggleMultiParam('platform', value, selectedPlatforms)}
                       className="accent-red-500"
                     />
                     <Icon size={15} className="text-gray-500" />
@@ -433,7 +321,7 @@ export default function GamesPageClient({ games }: Props) {
                     <input
                       type="checkbox"
                       checked={selectedGenres.includes(label)}
-                      onChange={() => toggleValue(label, selectedGenres, setSelectedGenres)}
+                      onChange={() => toggleMultiParam('genre', label, selectedGenres)}
                       className="accent-red-500"
                     />
                     <Icon size={15} className="text-gray-500" />
@@ -506,6 +394,7 @@ export default function GamesPageClient({ games }: Props) {
                 alt="All Games banner"
                 fill
                 priority
+                loading="eager"
                 className="object-cover object-right opacity-35"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#07090e] via-[#07090e]/85 to-transparent" />
@@ -518,26 +407,29 @@ export default function GamesPageClient({ games }: Props) {
                   {categories.find((c) => c.slug === selectedCategory)?.label || 'All Games'}
                 </h1>
                 <p className="mt-2 text-sm text-gray-300">
-                  Browse or search the games you love across PC, PlayStation, Xbox, Nintendo Switch,
-                  and mobile.
+                  Browse or search over {totalDocs > 0 ? totalDocs.toLocaleString() : '50,000+'} games
+                  across PC, PlayStation, Xbox, Nintendo Switch, and mobile.
                 </p>
               </div>
             </div>
 
             {/* Search & Filter Controls Bar */}
             <div className="flex flex-col gap-3 xl:flex-row">
-              <div className="relative flex-1">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  updateParams({ q: searchInput.trim() || null })
+                }}
+                className="relative flex-1"
+              >
                 <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value)
-                    setPage(1)
-                  }}
-                  placeholder="Search games, franchises, developers, genres..."
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search games by title..."
                   className="w-full rounded-xl border border-white/10 bg-[#10141d] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-gray-500 focus:border-red-500"
                 />
-              </div>
+              </form>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -558,24 +450,23 @@ export default function GamesPageClient({ games }: Props) {
                   <FiChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   <select
                     value={sort}
-                    onChange={(event) => {
-                      setSort(event.target.value)
-                      setPage(1)
-                    }}
+                    onChange={(event) =>
+                      updateParams({
+                        sort: event.target.value === 'curated' ? null : event.target.value,
+                      })
+                    }
                     className="h-full appearance-none rounded-xl border border-white/10 bg-[#10141d] py-3 pl-4 pr-9 text-sm text-gray-200 outline-none focus:border-red-500"
                   >
+                    <option value="curated">Sort: Popular (Curated)</option>
                     <option value="rating">Sort: Top Rated</option>
                     <option value="newest">Sort: Newest Release</option>
                     <option value="oldest">Sort: Classic First</option>
                     <option value="title">Sort: Name A–Z</option>
+                    <option value="recent">Sort: Recently Added</option>
                   </select>
                 </div>
 
-                {(search ||
-                  selectedCategory !== 'all' ||
-                  selectedPlatforms.length > 0 ||
-                  selectedGenres.length > 0 ||
-                  activeAdvancedFilters > 0) && (
+                {hasAnyFilter && (
                   <button
                     type="button"
                     onClick={resetAll}
@@ -620,25 +511,42 @@ export default function GamesPageClient({ games }: Props) {
               <p>
                 Showing{' '}
                 <span className="font-bold text-white">
-                  {filteredGames.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}–
-                  {Math.min(currentPage * PAGE_SIZE, filteredGames.length)}
+                  {totalDocs === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}–
+                  {Math.min(currentPage * PAGE_SIZE, totalDocs)}
                 </span>{' '}
-                of <span className="font-bold text-white">{filteredGames.length}</span> games
+                of <span className="font-bold text-white">{totalDocs.toLocaleString()}</span> games
               </p>
+
+              {isPending && (
+                <span className="text-xs font-semibold text-red-400">Loading page...</span>
+              )}
             </div>
 
-            {/* Game Cards Grid / List */}
-            {paginatedGames.length > 0 ? (
+            {/* Error State */}
+            {error ? (
+              <div className="rounded-2xl border border-red-500/30 bg-[#0d1118] px-6 py-16 text-center">
+                <FiAlertTriangle className="mx-auto mb-3 text-4xl text-red-500" />
+                <h3 className="text-xl font-black text-white">Failed to Load Games</h3>
+                <p className="mt-2 text-sm text-gray-400">{error}</p>
+                <button
+                  type="button"
+                  onClick={() => router.refresh()}
+                  className="mt-5 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-red-500"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : games.length > 0 ? (
               <>
                 <div
-                  className={
+                  className={`transition-opacity ${isPending ? 'opacity-60' : 'opacity-100'} ${
                     view === 'grid'
-                      ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'
-                      : 'flex flex-col gap-3'
-                  }
+                      ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
+                      : 'grid grid-cols-1 gap-4 md:grid-cols-2'
+                  }`}
                 >
-                  {paginatedGames.map((game) => {
-                    const coverSrc = getLandscapeCover(game)
+                  {games.map((game) => {
+                    const coverSrc = getPortraitCover(game)
                     const year = game.releaseDate
                       ? new Date(game.releaseDate).getFullYear()
                       : 'TBA'
@@ -653,12 +561,11 @@ export default function GamesPageClient({ games }: Props) {
                           view === 'grid' ? 'flex flex-col' : 'flex items-center gap-4 p-3'
                         }`}
                       >
-                        {/* Cover Artwork (Wide 16:9 / 4:3 card matching Games.png mockup) */}
                         <div
                           className={`relative shrink-0 overflow-hidden bg-black ${
                             view === 'grid'
-                              ? 'aspect-[16/10] w-full'
-                              : 'h-20 w-32 rounded-lg sm:h-24 sm:w-40'
+                              ? 'aspect-[3/4] w-full'
+                              : 'h-24 w-[72px] rounded-lg sm:h-28 sm:w-[84px]'
                           }`}
                         >
                           {game.cloudinaryPublicId && !coverSrc ? (
@@ -691,12 +598,11 @@ export default function GamesPageClient({ games }: Props) {
                           )}
                         </div>
 
-                        {/* Card Info Body */}
                         <div
                           className={
                             view === 'grid'
                               ? 'flex flex-1 flex-col justify-between p-4'
-                              : 'flex min-w-0 flex-1 items-center justify-between gap-4'
+                              : 'flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5'
                           }
                         >
                           <div className="min-w-0">
@@ -705,17 +611,15 @@ export default function GamesPageClient({ games }: Props) {
                             </h3>
                             <p className="mt-1 line-clamp-1 text-xs text-gray-400">{genreText}</p>
                             {view === 'list' && game.shortDescription && (
-                              <p className="mt-1.5 hidden line-clamp-1 text-xs text-gray-500 sm:block">
-                                {game.shortDescription}
-                              </p>
+                              <div className="hidden sm:block">
+                                <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-gray-400">
+                                  {game.shortDescription}
+                                </p>
+                              </div>
                             )}
                           </div>
 
-                          <div
-                            className={`flex items-center justify-between text-xs ${
-                              view === 'grid' ? 'mt-3 border-t border-white/5 pt-2.5' : 'shrink-0 gap-4'
-                            }`}
-                          >
+                          <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2.5 text-xs">
                             <span className="text-gray-400">{year}</span>
                             {starScore ? (
                               <span className="inline-flex items-center gap-1 font-bold text-red-500">
@@ -732,69 +636,30 @@ export default function GamesPageClient({ games }: Props) {
                   })}
                 </div>
 
-                {/* Pagination Bar */}
-                {totalPages > 1 && (
-                  <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      disabled={currentPage === 1}
-                      onClick={() => goToPage(Math.max(1, currentPage - 1))}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#10141d] px-3.5 py-2 text-xs font-bold text-gray-300 transition hover:border-red-500 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <FiChevronLeft size={14} />
-                      Prev
-                    </button>
-
-                    {paginationItems.map((item, idx) =>
-                      item === 'ellipsis' ? (
-                        <span
-                          key={`ellipsis-${idx}`}
-                          className="flex h-9 min-w-[28px] select-none items-center justify-center px-1 text-sm font-bold tracking-widest text-gray-500"
-                        >
-                          ...
-                        </span>
-                      ) : (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => goToPage(item)}
-                          className={`h-9 min-w-[36px] rounded-lg border px-2.5 text-xs font-bold transition ${
-                            currentPage === item
-                              ? 'border-red-600 bg-red-600 text-white'
-                              : 'border-white/10 bg-[#10141d] text-gray-300 hover:border-red-500/50 hover:text-white'
-                          }`}
-                        >
-                          {item}
-                        </button>
-                      ),
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={currentPage === totalPages}
-                      onClick={() => goToPage(Math.min(totalPages, currentPage + 1))}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#10141d] px-3.5 py-2 text-xs font-bold text-gray-300 transition hover:border-red-500 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Next
-                      <FiChevronRight size={14} />
-                    </button>
-                  </div>
-                )}
+                {/* Scrollable iOS-style Page Wheel Pagination */}
+                <PageWheelPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  disabled={isPending}
+                  onPageChange={goToPage}
+                />
               </>
             ) : (
               <div className="rounded-2xl border border-white/10 bg-[#0d1118] px-6 py-20 text-center">
                 <FaGamepad className="mx-auto mb-3 text-4xl text-white/20" />
                 <h3 className="text-xl font-black">No Matching Games Found</h3>
                 <p className="mt-2 text-sm text-gray-400">
-                  Try clearing some filters or searching for a different keyword.
+                  Try clearing some filters or searching for a different title.
                 </p>
-                <button
-                  type="button"
-                  onClick={resetAll}
-                  className="mt-5 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-red-500"
-                >
-                  Clear All Filters
-                </button>
+                {hasAnyFilter && (
+                  <button
+                    type="button"
+                    onClick={resetAll}
+                    className="mt-5 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-red-500"
+                  >
+                    Clear All Filters
+                  </button>
+                )}
               </div>
             )}
           </section>
@@ -840,10 +705,7 @@ export default function GamesPageClient({ games }: Props) {
                 <input
                   type="number"
                   value={releaseYear}
-                  onChange={(event) => {
-                    setReleaseYear(event.target.value)
-                    setPage(1)
-                  }}
+                  onChange={(event) => setReleaseYear(event.target.value)}
                   placeholder="e.g. 2023"
                   className="w-full rounded-lg border border-white/10 bg-[#090c12] px-4 py-2.5 text-sm outline-none focus:border-red-500"
                 />
@@ -855,10 +717,7 @@ export default function GamesPageClient({ games }: Props) {
                 </label>
                 <select
                   value={minRating}
-                  onChange={(event) => {
-                    setMinRating(event.target.value)
-                    setPage(1)
-                  }}
+                  onChange={(event) => setMinRating(event.target.value)}
                   className="w-full rounded-lg border border-white/10 bg-[#090c12] px-4 py-2.5 text-sm outline-none focus:border-red-500"
                 >
                   <option value="">Any Rating</option>
@@ -875,10 +734,7 @@ export default function GamesPageClient({ games }: Props) {
                 </label>
                 <input
                   value={developer}
-                  onChange={(event) => {
-                    setDeveloper(event.target.value)
-                    setPage(1)
-                  }}
+                  onChange={(event) => setDeveloper(event.target.value)}
                   placeholder="e.g. Rockstar, FromSoftware, Naughty Dog..."
                   className="w-full rounded-lg border border-white/10 bg-[#090c12] px-4 py-2.5 text-sm outline-none focus:border-red-500"
                 />
@@ -890,10 +746,7 @@ export default function GamesPageClient({ games }: Props) {
                 </label>
                 <input
                   value={publisher}
-                  onChange={(event) => {
-                    setPublisher(event.target.value)
-                    setPage(1)
-                  }}
+                  onChange={(event) => setPublisher(event.target.value)}
                   placeholder="e.g. Sony, Bandai Namco, Bethesda..."
                   className="w-full rounded-lg border border-white/10 bg-[#090c12] px-4 py-2.5 text-sm outline-none focus:border-red-500"
                 />
@@ -903,10 +756,7 @@ export default function GamesPageClient({ games }: Props) {
                 <input
                   type="checkbox"
                   checked={featuredOnly}
-                  onChange={(event) => {
-                    setFeaturedOnly(event.target.checked)
-                    setPage(1)
-                  }}
+                  onChange={(event) => setFeaturedOnly(event.target.checked)}
                   className="accent-red-500"
                 />
                 Show Featured Games Only
@@ -922,7 +772,6 @@ export default function GamesPageClient({ games }: Props) {
                   setDeveloper('')
                   setPublisher('')
                   setFeaturedOnly(false)
-                  setPage(1)
                 }}
                 className="flex-1 rounded-lg border border-white/10 py-2.5 text-xs font-bold uppercase tracking-wider text-gray-300 transition hover:bg-white/5"
               >
@@ -931,7 +780,7 @@ export default function GamesPageClient({ games }: Props) {
 
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={applyAdvancedFilters}
                 className="flex-1 rounded-lg bg-red-600 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-red-500"
               >
                 Apply Filters
@@ -939,6 +788,18 @@ export default function GamesPageClient({ games }: Props) {
             </div>
           </div>
         </div>
+      )}
+      {/* Bottom-Center Click to Top Button */}
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll back to top"
+          className="fixed bottom-6 left-1/2 z-40 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-red-500/40 bg-[#0d1118]/90 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-xl shadow-black/60 backdrop-blur-md transition hover:border-red-500 hover:bg-red-600"
+        >
+          <FiArrowUp size={14} className="text-red-500 group-hover:text-white" />
+          Back to Top
+        </button>
       )}
     </main>
   )

@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { GuidesClient, type GuideArticle } from './GuidesClient'
+import { GuidesSkeleton } from '@/components/Skeletons/PageSkeletons'
 
 export const revalidate = 120
 
@@ -278,7 +279,7 @@ export default async function GuidesPage() {
   })
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#07090e]" />}>
+    <Suspense fallback={<GuidesSkeleton />}>
       <GuidesClient guides={enrichedGuides} />
     </Suspense>
   )
