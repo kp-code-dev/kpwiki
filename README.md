@@ -24,8 +24,17 @@
   - **Overview**, **Storyline**, optional **Gameplay & Notes**, interactive **Media & Screenshots** lightbox gallery, **Related / Same Series Games**, and **Similar Games You May Like**.
   - Sticky **Required Details** sidebar with a compact landscape thumbnail and complete metadata.
 - **All Games Directory (`/games`)**:
-  - **5 × 4 desktop grid (20 games per page)** with ellipsis pagination (`1 2 3 4 ... 82 83 84`), Grid/List view toggle, and smooth scroll-to-top.
+  - **50 games per page** with ellipsis pagination (`1 2 3 4 ...`), Grid/List view toggle, and smooth scroll-to-top.
+  - Default **Popular (Curated)** sort powered by `curatedScore` (`0–100`), plus **Top Rated**, **Newest Release**, **Classic First**, **Name A–Z**, and **Recently Added**.
   - Filter by **Categories** (`All Games`, `Popular Games`, `Upcoming Games`, `Top Rated Games`), **Platforms** (PC, PS5, PS4, Xbox Series X|S, Xbox One, Nintendo Switch, Android, iOS), **Genres**, **Release Year**, **Minimum Rating**, **Developer**, **Publisher**, and **Featured**.
+
+### 🤖 AI Curation & Scheduled Cron Jobs
+
+- **AI Game Scoring (`scripts/score-all-games.ts` & `src/lib/scoreAllGames.ts`)**: Combines metadata quality heuristics with Groq AI (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`) to compute `curatedScore` (`0–100`) and `curatedByAi` flags across the catalog.
+- **Game of the Week Curation (`scripts/ai-curate-games.ts` & `src/lib/curateGotw.ts`)**: Uses Gemini (`GEMINI_API_KEY`) / Groq to pick the weekly featured game (`featured: true`) with hallucination guards.
+- **Vercel Cron Endpoints (`vercel.json`)**:
+  - `GET /api/cron/gotw` (`0 4 * * 1`): Weekly Game of the Week selection.
+  - `GET /api/cron/score-games` (`0 3 1,15 * *`): Bi-monthly incremental AI scoring.
 
 ### 📄 Complete Multi-Page Frontend
 
@@ -42,7 +51,7 @@
 - **Header Global Search (`⌘K` / `Ctrl+K`)**: Keyboard-accessible search modal routing directly to `/games?q=...` plus mobile navigation drawer.
 - **Media Storage**: Supports **Vercel Blob** (`@payloadcms/storage-vercel-blob`), **Cloudinary** (`next-cloudinary`), and **IGDB CDN** (`images.igdb.com`).
 - **Email & Analytics**: Resend adapter (`@payloadcms/email-resend`), Vercel Analytics, and Speed Insights.
-- **On-Demand Revalidation & SEO**: Automatic `revalidatePath` hooks on Games, Pages, Posts, Header, and Footer changes, plus dynamic `generateMetadata` and XML sitemaps (`/sitemap.xml`, `/pages-sitemap.xml`, `/posts-sitemap.xml`).
+- **On-Demand Revalidation & SEO**: Automatic `revalidatePath` hooks on Games, Pages, Posts, Header, and Footer changes, plus dynamic `generateMetadata` and XML sitemaps (`/sitemap.xml`, `/pages-sitemap.xml`, `/games-sitemap.xml`).
 
 ---
 
@@ -66,17 +75,21 @@
 ```
 kpwiki/
 ├── scripts/
+│   ├── ai-curate-games.ts         # Gemini-powered Game of the Week selector
+│   ├── score-all-games.ts         # Hybrid metadata + Groq AI catalog scorer
 │   ├── import-igdb.ts             # Import top IGDB games into Payload DB
 │   ├── import-all-igdb.ts         # Bulk IGDB catalog importer
 │   ├── sync-existing-games.ts     # Sync existing DB games with latest IGDB fields
 │   ├── sync-nav.ts                # Sync Header & Footer globals in MongoDB
+│   ├── cleanup-empty-games.ts     # Remove empty/junk game documents
+│   ├── ensure-indexes.ts          # Ensure MongoDB indexes
 │   ├── check-games.ts             # Inspect games stored in MongoDB
 │   ├── check-storage.ts           # Check MongoDB storage usage
 │   └── reset-games.ts             # Reset games collection
 ├── src/
 │   ├── app/
 │   │   ├── (frontend)/            # Next.js App Router frontend routes
-│   │   │   ├── (sitemaps)/        # XML sitemaps (pages & posts)
+│   │   │   ├── (sitemaps)/        # XML sitemaps
 │   │   │   ├── about/             # About KPWiki, Mission & Team
 │   │   │   ├── contact-us/        # Contact & Game/Guide request form
 │   │   │   ├── dmca-policy/       # DMCA Copyright Policy
@@ -91,7 +104,8 @@ kpwiki/
 │   │   │   ├── sitemap/           # Visual HTML sitemap + A–Z games index
 │   │   │   ├── terms/             # Terms of Service
 │   │   │   └── page.tsx           # Homepage
-│   │   └── (payload)/             # Payload CMS admin (/kp-panel-x7) & API (/api)
+│   │   ├── (payload)/             # Payload CMS admin (/kp-panel-x7) & API (/api)
+│   │   └── api/cron/              # Vercel Cron endpoints (/gotw, /score-games)
 │   ├── collections/               # Games, Posts, Pages, Media, Categories, Users
 │   ├── components/
 │   │   ├── Games/                 # GamesPageClient, GameDetailMedia, IGDBLookupField
@@ -100,11 +114,13 @@ kpwiki/
 │   │   └── ...                    # Link, Media, RichText, UI primitives
 │   ├── Footer/                    # Global footer config, NewsletterForm & component
 │   ├── Header/                    # Global header config, Nav & search modal
+│   ├── lib/                       # Shared cron/AI helpers (curateGotw, scoreAllGames)
 │   ├── utilities/
 │   │   ├── igdb.ts                # Twitch OAuth + IGDB v4 query & mapping helpers
 │   │   └── ...                    # URLs, metadata, revalidation helpers
 │   ├── payload.config.ts          # Core Payload CMS configuration
 │   └── payload-types.ts           # Auto-generated TypeScript types
+├── vercel.json                    # Vercel Cron schedules
 ├── next.config.ts                 # Next.js & remote image host config (IGDB, Cloudinary)
 ├── package.json                   # Dependencies and scripts
 └── tsconfig.json                  # TypeScript configuration
@@ -165,6 +181,13 @@ BLOB_READ_WRITE_TOKEN=your-vercel-blob-token
 
 # Resend Email
 RESEND_API_KEY=your-resend-api-key
+
+# AI Curation & Scoring (Groq & Gemini)
+GROQ_API_KEY=your-groq-api-key
+GROQ_SCORE_MODELS=openai/gpt-oss-20b,openai/gpt-oss-120b
+GROQ_GOTW_MODEL=openai/gpt-oss-120b
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
 ### 3. Run Development Server
@@ -176,7 +199,7 @@ pnpm dev
 Open your browser:
 
 - **Frontend Website**: [http://localhost:3000](http://localhost:3000)
-- **Payload Admin Panel**: [http://localhost:3000/admin](http://localhost:3000/admin)
+- **Payload Admin Panel**: [http://localhost:3000/kp-panel-x7](http://localhost:3000/kp-panel-x7)
 
 ---
 
@@ -191,6 +214,8 @@ Open your browser:
 | `pnpm sync:igdb`          | Syncs existing DB games with IGDB covers, banners, series & similar games |
 | `pnpm check:games`        | Prints summary of games currently stored in MongoDB                       |
 | `pnpm db:storage`         | Checks MongoDB database storage usage                                     |
+| `npx tsx scripts/score-all-games.ts --ai-batches=20` | Scores catalog with metadata + Groq AI (`curatedScore`, `curatedByAi`) |
+| `npx tsx scripts/ai-curate-games.ts --apply`         | Picks and applies the featured Game of the Week using Gemini           |
 | `pnpm generate:types`     | Regenerates `src/payload-types.ts` from collection schemas              |
 | `pnpm generate:importmap` | Regenerates Payload Admin component import map                            |
 | `pnpm lint`               | Runs ESLint across all files                                              |
@@ -203,7 +228,7 @@ Open your browser:
 
 ### Collections
 
-- **`Games`**: Tabbed admin form (`Overview & Story`, `Game Info & Series`, `Banner Cover & Media`, `Related & Similar Games`), live **Search IGDB** lookup widget, `syncFromIGDB` auto-fetch hook, `igdbId` deduplication, indexed `rating` & `slug`, and featured status.
+- **`Games`**: Tabbed admin form (`Overview & Story`, `Game Info & Series`, `Banner Cover & Media`, `Related & Similar Games`), live **Search IGDB** lookup widget, `syncFromIGDB` auto-fetch hook, `igdbId` deduplication, indexed `rating`, `curatedScore`, `curatedByAi`, `slug`, and `featured` (Game of the Week) status.
 - **`Posts`**: Editorial articles, news, and guides with Lexical rich text, categories, and draft/publish workflows.
 - **`Pages`**: Modular CMS pages with layout blocks.
 - **`Media`**: Image/video uploads backed by Vercel Blob with automated crops.
