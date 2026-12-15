@@ -3,7 +3,7 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'paylo
 import { revalidatePath } from 'next/cache'
 import type { Game } from '../../../payload-types'
 
-export const revalidateGame: CollectionAfterChangeHook<Game> = ({
+export const revalidateGame: CollectionAfterChangeHook = ({
   doc,
   previousDoc,
   req: { payload, context },

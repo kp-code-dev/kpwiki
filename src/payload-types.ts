@@ -850,26 +850,95 @@ export interface Form {
   createdAt: string;
 }
 /**
+ * Manage games and Game Details page content. Search IGDB above or check "Fetch / Refresh from IGDB on Save" to auto-fill banner cover, thumbnail, storyline, franchise/series & similar games.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "games".
  */
 export interface Game {
   id: string;
   title: string;
-  cloudinaryPublicId?: string | null;
   /**
-   * URL-friendly game identifier
+   * Main game overview shown in the hero banner and About section of the Game Details page.
    */
-  slug: string;
-  coverImage?: (string | null) | Media;
   shortDescription?: string | null;
+  /**
+   * Full plot / storyline section displayed on the Game Details page.
+   */
+  storyline?: string | null;
+  /**
+   * Optional extra gameplay notes or editorial content.
+   */
   description?: string | null;
-  releaseDate?: string | null;
   developer?: string | null;
   publisher?: string | null;
-  platforms?: ('pc' | 'ps5' | 'ps4' | 'xbox-series' | 'xbox-one' | 'switch' | 'android' | 'ios')[] | null;
-  genres?: string[] | null;
+  /**
+   * e.g. Grand Theft Auto, Marvel, Call of Duty
+   */
+  franchise?: string | null;
+  /**
+   * e.g. God of War, Resident Evil, Forza Horizon
+   */
+  series?: string | null;
+  releaseDate?: string | null;
   rating?: number | null;
+  platforms?: ('pc' | 'ps5' | 'ps4' | 'xbox-series' | 'xbox-one' | 'switch' | 'android' | 'ios')[] | null;
+  /**
+   * Press Enter after typing each genre (e.g. Action, RPG, Adventure).
+   */
+  genres?: string[] | null;
+  /**
+   * Full-width wide 1080p cover photo shown at the top of the Game Details page (auto-filled from IGDB Artworks / Screenshots).
+   */
+  bannerUrl?: string | null;
+  /**
+   * Upload a custom 16:9 wide banner image to override the IGDB Banner Cover URL.
+   */
+  bannerImage?: (string | null) | Media;
+  /**
+   * Used for the small thumbnail in the Game Info sidebar and on All Games / Home cards.
+   */
+  coverUrl?: string | null;
+  coverImage?: (string | null) | Media;
+  cloudinaryPublicId?: string | null;
+  screenshots?:
+    | {
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Link other games from your database (e.g. sequels, same franchise, or curated picks).
+   */
+  relatedGames?: (string | Game)[] | null;
+  /**
+   * Automatically populated from IGDB Similar Games. Clicking any card opens its Game Details page.
+   */
+  similarGames?:
+    | {
+        title: string;
+        slug: string;
+        igdbId?: number | null;
+        rating?: number | null;
+        releaseYear?: number | null;
+        bannerUrl?: string | null;
+        coverUrl?: string | null;
+        genres?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * URL-friendly game identifier (auto-generated from Title if left blank)
+   */
+  slug: string;
+  /**
+   * IGDB ID (prevents duplicates & links live IGDB updates)
+   */
+  igdbId?: number | null;
+  /**
+   * Check this and click Save to auto-populate wide banner cover, screenshots, storyline, franchise/series & similar games from IGDB.
+   */
+  syncFromIGDB?: boolean | null;
   featured?: boolean | null;
   updatedAt: string;
   createdAt: string;
@@ -1527,17 +1596,45 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface GamesSelect<T extends boolean = true> {
   title?: T;
-  cloudinaryPublicId?: T;
-  slug?: T;
-  coverImage?: T;
   shortDescription?: T;
+  storyline?: T;
   description?: T;
-  releaseDate?: T;
   developer?: T;
   publisher?: T;
+  franchise?: T;
+  series?: T;
+  releaseDate?: T;
+  rating?: T;
   platforms?: T;
   genres?: T;
-  rating?: T;
+  bannerUrl?: T;
+  bannerImage?: T;
+  coverUrl?: T;
+  coverImage?: T;
+  cloudinaryPublicId?: T;
+  screenshots?:
+    | T
+    | {
+        url?: T;
+        id?: T;
+      };
+  relatedGames?: T;
+  similarGames?:
+    | T
+    | {
+        title?: T;
+        slug?: T;
+        igdbId?: T;
+        rating?: T;
+        releaseYear?: T;
+        bannerUrl?: T;
+        coverUrl?: T;
+        genres?: T;
+        id?: T;
+      };
+  slug?: T;
+  igdbId?: T;
+  syncFromIGDB?: T;
   featured?: T;
   updatedAt?: T;
   createdAt?: T;

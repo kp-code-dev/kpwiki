@@ -17,10 +17,15 @@ export const HeaderNav: React.FC<{ data: HeaderType }> = ({ data }) => {
           link.type === 'reference' &&
           typeof link.reference?.value === 'object' &&
           link.reference.value.slug
-            ? `${link.reference.relationTo !== 'pages' ? `/${link.reference.relationTo}` : ''}/${link.reference.value.slug}`
+            ? link.reference.value.slug === 'home' && link.reference.relationTo === 'pages'
+              ? '/'
+              : `${link.reference.relationTo !== 'pages' ? `/${link.reference.relationTo}` : ''}/${link.reference.value.slug}`
             : link.url
 
-        const isActive = href === pathname
+        const isActive =
+          href === '/'
+            ? pathname === '/'
+            : Boolean(href && (pathname === href || pathname.startsWith(`${href}/`)))
 
         return (
           <div key={i} className="relative">

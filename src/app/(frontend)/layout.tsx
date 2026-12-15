@@ -25,6 +25,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html className={cn(GeistSans.variable, GeistMono.variable)} lang="en" suppressHydrationWarning>
       <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6961263690991258"
+          crossOrigin="anonymous"
+        ></script>
         <InitTheme />
       </head>
       <body>
