@@ -407,7 +407,7 @@ export default function GamesPageClient({
                   {categories.find((c) => c.slug === selectedCategory)?.label || 'All Games'}
                 </h1>
                 <p className="mt-2 text-sm text-gray-300">
-                  Browse or search over {totalDocs > 0 ? totalDocs.toLocaleString() : '50,000+'} games
+                  Browse or search over {totalDocs > 0 ? totalDocs.toLocaleString('en-US') : '50,000+'} games
                   across PC, PlayStation, Xbox, Nintendo Switch, and mobile.
                 </p>
               </div>
@@ -514,7 +514,7 @@ export default function GamesPageClient({
                   {totalDocs === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}–
                   {Math.min(currentPage * PAGE_SIZE, totalDocs)}
                 </span>{' '}
-                of <span className="font-bold text-white">{totalDocs.toLocaleString()}</span> games
+                of <span className="font-bold text-white">{totalDocs.toLocaleString('en-US')}</span> games
               </p>
 
               {isPending && (

@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { getPayload } from 'payload'
-import configPromise from '@payload-config'
 
 import gamesCollage from '@/assets/games-college.png'
 import {
@@ -18,12 +16,10 @@ import {
 } from 'react-icons/fi'
 import { FaGamepad } from 'react-icons/fa'
 
-export const revalidate = 120
-
 export const metadata: Metadata = {
   title: 'Sitemap — Complete Website Directory | KPWiki',
   description:
-    'Explore the full structure of KPWiki. Quickly jump to All Games, Platforms, Gaming Guides, FAQs, About, Legal Policies, and individual Game Wiki pages.',
+    'Explore the full structure of KPWiki. Quickly jump to All Games, Platforms, Gaming Guides, FAQs, About, Legal Policies, and XML sitemaps.',
 }
 
 const sitemapTree = [
@@ -36,11 +32,17 @@ const sitemapTree = [
       { label: 'Popular Games', href: '/games?category=popular' },
       { label: 'Top Rated Games', href: '/games?category=top-rated' },
       { label: 'Upcoming Games', href: '/games?category=upcoming' },
+      { label: 'Featured Games', href: '/games?featured=true' },
+      { label: 'Search Games', href: '/search' },
       { label: 'Gaming Platforms', href: '/platforms' },
       { label: 'PC (Windows) Games', href: '/games?platform=pc' },
       { label: 'PlayStation 5 Games', href: '/games?platform=ps5' },
+      { label: 'PlayStation 4 Games', href: '/games?platform=ps4' },
       { label: 'Xbox Series X|S Games', href: '/games?platform=xbox-series' },
+      { label: 'Xbox One Games', href: '/games?platform=xbox-one' },
       { label: 'Nintendo Switch Games', href: '/games?platform=switch' },
+      { label: 'Android Games', href: '/games?platform=android' },
+      { label: 'iOS Games', href: '/games?platform=ios' },
     ],
   },
   {
@@ -90,24 +92,14 @@ const sitemapTree = [
       { label: 'Terms of Service', href: '/terms' },
       { label: 'DMCA Policy', href: '/dmca-policy' },
       { label: 'HTML Sitemap', href: '/sitemap' },
-      { label: 'XML Sitemap', href: '/sitemap.xml' },
+      { label: 'XML Sitemap Index', href: '/sitemap.xml' },
+      { label: 'Pages XML Sitemap', href: '/pages-sitemap.xml' },
+      { label: 'Games XML Sitemap', href: '/games-sitemap.xml' },
     ],
   },
 ]
 
-export default async function SitemapPage() {
-  const payload = await getPayload({ config: configPromise })
-  const { docs: games } = await payload.find({
-    collection: 'games',
-    limit: 200,
-    sort: 'title',
-    depth: 0,
-    select: {
-      title: true,
-      slug: true,
-    },
-  })
-
+export default function SitemapPage() {
   return (
     <main className="min-h-screen bg-[#07090e] pb-20 text-white">
       {/* ─── HERO BANNER ────────────────────────────────────────────── */}
@@ -191,38 +183,6 @@ export default async function SitemapPage() {
             </div>
           ))}
         </div>
-
-        {/* ─── ALL INDEXED GAME WIKI PAGES A–Z ─────────────────────── */}
-        {games.length > 0 && (
-          <div className="mt-16 rounded-2xl border border-white/10 bg-[#0d1118] p-6 sm:p-8">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2.5 text-base font-black uppercase tracking-wider text-white sm:text-lg">
-                <span className="inline-block h-5 w-1 rounded-full bg-red-500" />
-                <FaGamepad className="text-red-500" />
-                Indexed Game Wiki Pages ({games.length})
-              </h2>
-              <Link
-                href="/games"
-                className="text-xs font-bold uppercase tracking-wider text-red-500 hover:text-red-400"
-              >
-                Browse with Filters →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {games.map((g) => (
-                <Link
-                  key={g.id}
-                  href={`/games/${g.slug}`}
-                  className="flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.02] px-3.5 py-2.5 text-xs font-medium text-gray-300 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-white"
-                >
-                  <span className="truncate">{g.title}</span>
-                  <FiChevronRight size={13} className="shrink-0 text-gray-500" />
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Bottom CTA */}
         <div className="mt-12 flex flex-col items-center justify-between gap-6 rounded-2xl border border-white/10 bg-[#0d1118] p-7 text-center sm:flex-row sm:text-left">

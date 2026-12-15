@@ -13,6 +13,10 @@ async function ensureIndexes() {
   const col = gamesModel.collection
 
   await Promise.all([
+    col.createIndex({ curatedScore: -1, createdAt: -1 }),
+    col.createIndex({ curatedScore: -1, _id: -1 }),
+    col.createIndex({ curatedScore: -1, _id: 1 }),
+    col.createIndex({ rating: -1, createdAt: -1 }),
     col.createIndex({ rating: -1, _id: 1 }),
     col.createIndex({ releaseDate: -1, _id: 1 }),
     col.createIndex({ releaseDate: 1, _id: 1 }),

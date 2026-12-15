@@ -128,7 +128,11 @@ export default async function AboutPage() {
     null
 
   const stats = [
-    { icon: FaGamepad, value: `${Math.max(gamesCount, 50)}+`, label: 'CURATED GAMES' },
+    {
+      icon: FaGamepad,
+      value: Math.max(gamesCount, 50).toLocaleString('en-US'),
+      label: 'CURATED GAMES',
+    },
     { icon: FiSmartphone, value: '8+', label: 'MAJOR PLATFORMS' },
     { icon: FiBookOpen, value: '25+', label: 'PRO GUIDES & FAQS' },
     { icon: FiCalendar, value: 'DAILY', label: 'DATABASE UPDATES' },
