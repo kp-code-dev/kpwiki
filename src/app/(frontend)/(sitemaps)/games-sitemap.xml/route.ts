@@ -19,27 +19,39 @@ export async function GET() {
   const SITE_URL = getSiteUrl()
   const dateFallback = new Date().toISOString()
 
-  const results = await payload.find({
-    collection: 'games',
-    overrideAccess: false,
-    depth: 0,
-    limit: 45000,
-    sort: '-curatedScore',
-    pagination: false,
-    select: {
-      slug: true,
-      updatedAt: true,
-    },
-  })
+  const GameModel = (payload.db as any).collections?.['games']
 
-  const sitemap = results.docs
-    ? results.docs
-        .filter((game) => Boolean(game?.slug))
-        .map((game) => ({
-          loc: `${SITE_URL}/games/${game.slug}`,
-          lastmod: game.updatedAt || dateFallback,
-        }))
-    : []
+  let docs: Array<{ slug?: string | null; updatedAt?: Date | string | null }> = []
+
+  if (GameModel?.find) {
+    docs = await GameModel.find(
+      { slug: { $exists: true, $ne: '' } },
+      { slug: 1, updatedAt: 1 },
+    )
+      .limit(45000)
+      .lean()
+  } else {
+    const results = await payload.find({
+      collection: 'games',
+      overrideAccess: false,
+      depth: 0,
+      limit: 45000,
+      sort: 'slug',
+      pagination: false,
+      select: {
+        slug: true,
+        updatedAt: true,
+      },
+    })
+    docs = results.docs
+  }
+
+  const sitemap = docs
+    .filter((game) => Boolean(game?.slug))
+    .map((game) => ({
+      loc: `${SITE_URL}/games/${game.slug}`,
+      lastmod: game.updatedAt ? new Date(game.updatedAt).toISOString() : dateFallback,
+    }))
 
   return getServerSideSitemap(sitemap)
 }
