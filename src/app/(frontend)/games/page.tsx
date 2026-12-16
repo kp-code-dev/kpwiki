@@ -34,6 +34,8 @@ const CARD_SELECT = {
   curatedScore: true,
   bannerUrl: true,
   coverUrl: true,
+  posterUrl: true,
+  posterImage: true,
   cloudinaryPublicId: true,
   screenshots: true,
 } as const
@@ -206,14 +208,14 @@ export default async function GamesPage({ searchParams }: PageProps) {
   try {
     const payload = await getPayload({ config: configPromise })
 
-    const [gamesRes, featuredRes] = await Promise.all([
+    const [initialGamesRes, featuredRes] = await Promise.all([
       payload.find({
         collection: 'games',
-        where: effectiveWhere, 
+        where: effectiveWhere,
         sort,
         limit: PAGE_SIZE,
         page,
-        depth: 0,
+        depth: 1,
         select: CARD_SELECT,
       }),
       payload.find({
@@ -226,15 +228,29 @@ export default async function GamesPage({ searchParams }: PageProps) {
         },
         sort,
         limit: 1,
-        depth: 0,
+        depth: 1,
         select: CARD_SELECT,
       }),
     ])
 
+    let gamesRes = initialGamesRes
+    const safeTotalPages = Math.max(1, gamesRes.totalPages || 1)
+    if (page > safeTotalPages && gamesRes.totalDocs > 0) {
+      gamesRes = await payload.find({
+        collection: 'games',
+        where: effectiveWhere,
+        sort,
+        limit: PAGE_SIZE,
+        page: safeTotalPages,
+        depth: 1,
+        select: CARD_SELECT,
+      })
+    }
+
     games = gamesRes.docs as Game[]
     totalDocs = gamesRes.totalDocs
     totalPages = Math.max(1, gamesRes.totalPages || 1)
-    currentPage = gamesRes.page || page
+    currentPage = Math.min(gamesRes.page || page, totalPages)
     featuredGame = (featuredRes.docs[0] as Game) ?? games[0] ?? null
   } catch (err) {
     console.error('[/games] Failed to load games from MongoDB:', err)

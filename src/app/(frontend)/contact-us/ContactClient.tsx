@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import gamesCollage from '@/assets/games-college.png'
@@ -18,14 +18,53 @@ import {
 export function ContactClient() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [topic, setTopic] = useState('Request a Game / Guide')
+  const [topic, setTopic] = useState('Report Missing Game')
+  const [missingGameTitle, setMissingGameTitle] = useState('')
+  const [platform, setPlatform] = useState('')
   const [message, setMessage] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    const paramTopic = new URLSearchParams(window.location.search).get('topic')
+    if (paramTopic) {
+      setTopic(paramTopic)
+    }
+  }, [])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !email.trim() || !message.trim()) return
-    setSubmitted(true)
+    if (!name.trim() || !email.trim() || !message.trim() || submitting) return
+
+    setSubmitting(true)
+    setError(null)
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          topic,
+          missingGameTitle: missingGameTitle.trim(),
+          platform: platform.trim(),
+          message: message.trim(),
+        }),
+      })
+
+      const data = (await res.json()) as { ok?: boolean; error?: string }
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Unable to send message right now.')
+      }
+
+      setSubmitted(true)
+    } catch (err) {
+      setError((err as Error).message || 'Something went wrong. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -83,8 +122,11 @@ export function ContactClient() {
                 type="button"
                 onClick={() => {
                   setSubmitted(false)
+                  setError(null)
                   setName('')
                   setEmail('')
+                  setMissingGameTitle('')
+                  setPlatform('')
                   setMessage('')
                 }}
                 className="mt-6 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-red-500"
@@ -133,6 +175,7 @@ export function ContactClient() {
                   onChange={(e) => setTopic(e.target.value)}
                   className="w-full rounded-xl border border-white/10 bg-[#090c12] px-4 py-3 text-sm text-white outline-none transition focus:border-red-500"
                 >
+                  <option value="Report Missing Game">Report a Missing Game</option>
                   <option value="Request a Game / Guide">Request a Game or Walkthrough Guide</option>
                   <option value="Report an Issue / Correction">
                     Report a Database Correction or Bug
@@ -143,9 +186,39 @@ export function ContactClient() {
                 </select>
               </div>
 
+              {(topic === 'Report Missing Game' || topic === 'Request a Game / Guide') && (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-gray-300">
+                      Game Title
+                    </label>
+                    <input
+                      type="text"
+                      value={missingGameTitle}
+                      onChange={(e) => setMissingGameTitle(e.target.value)}
+                      placeholder="e.g. GTA VI, Hollow Knight: Silksong"
+                      className="w-full rounded-xl border border-white/10 bg-[#090c12] px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-500 focus:border-red-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-gray-300">
+                      Platform(s)
+                    </label>
+                    <input
+                      type="text"
+                      value={platform}
+                      onChange={(e) => setPlatform(e.target.value)}
+                      placeholder="e.g. PC, PS5, Switch"
+                      className="w-full rounded-xl border border-white/10 bg-[#090c12] px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-500 focus:border-red-500"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-gray-300">
-                  Message *
+                  Message / Details *
                 </label>
                 <textarea
                   required
@@ -157,12 +230,19 @@ export function ContactClient() {
                 />
               </div>
 
+              {error && (
+                <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-400">
+                  {error}
+                </div>
+              )}
+
               <button
                 type="submit"
-                className="inline-flex items-center gap-2.5 rounded-xl bg-red-600 px-7 py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-red-500 sm:text-sm"
+                disabled={submitting}
+                className="inline-flex items-center gap-2.5 rounded-xl bg-red-600 px-7 py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
               >
                 <FiSend size={15} />
-                SEND MESSAGE
+                {submitting ? 'SENDING...' : 'SEND MESSAGE'}
               </button>
             </form>
           )}

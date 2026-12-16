@@ -99,7 +99,11 @@ const resolveGameData = cache(async (slug: string) => {
       bannerImage: true,
       coverUrl: true,
       coverImage: true,
+      posterUrl: true,
+      posterImage: true,
       screenshots: true,
+      minRequirements: true,
+      recRequirements: true,
       shortDescription: true,
       storyline: true,
       description: true,
@@ -144,10 +148,12 @@ const resolveGameData = cache(async (slug: string) => {
     .filter((u): u is string => Boolean(u))
   const screenshots = dbScreenshots.length > 0 ? dbScreenshots : igdbScreenshots
 
-  // Wide 16:9 Banner Cover Photo (NOT vertical poster):
-  // Priority: Custom Uploaded Banner -> Admin/IGDB Banner URL -> First HD Screenshot -> Fallback Cover
+  // Wide 16:9 Banner Cover Photo (Hero):
+  // Priority: Custom Uploaded Banner -> Admin/IGDB Banner URL -> First HD Screenshot -> Fallback Cover/Poster
   const uploadedBannerUrl = resolveMediaUrl(dbGame?.bannerImage)
   const uploadedCoverUrl = resolveMediaUrl(dbGame?.coverImage)
+  const uploadedPosterUrl = resolveMediaUrl(dbGame?.posterImage)
+
   const bannerCoverUrl =
     uploadedBannerUrl ||
     dbGame?.bannerUrl ||
@@ -156,18 +162,22 @@ const resolveGameData = cache(async (slug: string) => {
     uploadedCoverUrl ||
     dbGame?.coverUrl ||
     igdbGame?.coverUrl ||
+    uploadedPosterUrl ||
+    dbGame?.posterUrl ||
     null
 
-  // Sidebar compact landscape/square thumbnail:
-  const sidebarThumbnailUrl =
-    uploadedBannerUrl ||
-    dbGame?.bannerUrl ||
-    igdbGame?.bannerUrl ||
-    screenshots[0] ||
+  // Portrait Poster Image (Sidebar / Cards):
+  // Priority: Custom Uploaded Poster -> Poster URL -> Cover Upload -> Cover URL -> Banner Fallback
+  const posterCoverUrl =
+    uploadedPosterUrl ||
+    dbGame?.posterUrl ||
     uploadedCoverUrl ||
     dbGame?.coverUrl ||
     igdbGame?.coverUrl ||
+    bannerCoverUrl ||
     null
+
+  const sidebarThumbnailUrl = posterCoverUrl
 
   const cardCoverUrl = uploadedCoverUrl || dbGame?.coverUrl || igdbGame?.coverUrl || null
 
@@ -356,6 +366,8 @@ const resolveGameData = cache(async (slug: string) => {
     genres,
     platforms,
     featured: Boolean(dbGame?.featured),
+    minRequirements: dbGame?.minRequirements || null,
+    recRequirements: dbGame?.recRequirements || null,
     similarGames,
   }
 })
@@ -485,7 +497,7 @@ export default async function GameDetailsPage({ params }: Props) {
       {/* ─── FULL-WIDTH WIDE BANNER COVER PHOTO (NO VERTICAL POSTER) ─── */}
       <section className="relative w-full overflow-hidden border-b border-white/10 bg-[#090c13]">
         {/* Unblurred Wide 16:9 Cover Artwork Container */}
-        <div className="relative h-[380px] w-full sm:h-[460px] lg:h-[540px]">
+        <div className="relative flex min-h-[430px] w-full flex-col justify-between sm:block sm:h-[460px] lg:h-[540px]">
           <GameBannerHeroImage
             bannerUrl={game.bannerCoverUrl}
             cloudinaryPublicId={game.cloudinaryPublicId}
@@ -522,80 +534,82 @@ export default async function GameDetailsPage({ params }: Props) {
             </div>
           </div>
 
-          {/* Bottom Hero Title & Metadata Overlay */}
-          <div className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-[1440px] px-4 pb-8 sm:px-6 lg:px-10 lg:pb-10">
-            <div className="max-w-4xl space-y-4">
-              {/* Genre & Franchise Pills */}
-              <div className="flex flex-wrap items-center gap-2">
-                {game.franchise && (
-                  <span className="rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white">
-                    {game.franchise}
-                  </span>
-                )}
-                {game.genres.map((genre) => (
-                  <span
-                    key={genre}
-                    className="rounded-md border border-white/15 bg-black/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-gray-200 backdrop-blur-sm"
-                  >
-                    {genre}
-                  </span>
-                ))}
+          {/* Bottom Hero Title & Left-Aligned Poster Card */}
+          <div className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-[1440px] px-4 pb-7 sm:px-6 lg:px-10 lg:pb-9">
+            <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-end lg:gap-7">
+              {/* Left-Side Portrait Poster Card */}
+              <div className="relative aspect-[3/4] w-[130px] shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#0d1118] shadow-2xl sm:w-[175px] lg:w-[215px]">
+                <GameSidebarThumbnail
+                  thumbnailUrl={game.sidebarThumbnailUrl}
+                  cloudinaryPublicId={game.cloudinaryPublicId}
+                  title={game.title}
+                />
               </div>
 
-              {/* Game Title */}
-              <h1 className="text-3xl font-black uppercase tracking-tight text-white drop-shadow-md sm:text-5xl lg:text-6xl">
-                {game.title}
-              </h1>
-
-              {/* Quick Badges: Rating, Release Date, Developer */}
-              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs sm:text-sm">
-                {game.rating != null && (
-                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-yellow-400/30 bg-black/70 px-3.5 py-2 backdrop-blur-md">
-                    <FiStar className="fill-yellow-400 text-yellow-400" size={15} />
-                    <span className="font-black text-yellow-400">
-                      {Number(game.rating).toFixed(1)}
+              {/* Title + Pills + Quick Badges aligned with left poster */}
+              <div className="max-w-4xl space-y-3">
+                {/* Genre & Franchise Pills */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {game.franchise && (
+                    <span className="rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white">
+                      {game.franchise}
                     </span>
-                    <span className="text-xs text-gray-400">/ 10</span>
-                  </div>
-                )}
-
-                <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-black/65 px-3.5 py-2 text-gray-200 backdrop-blur-md">
-                  <FiCalendar className="text-red-500" size={14} />
-                  <span className="font-semibold">{formattedReleaseDate}</span>
+                  )}
+                  {game.genres.map((genre) => (
+                    <span
+                      key={genre}
+                      className="rounded-md border border-white/15 bg-black/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-gray-200 backdrop-blur-sm"
+                    >
+                      {genre}
+                    </span>
+                  ))}
                 </div>
 
-                {game.developer && (
-                  <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-black/65 px-3.5 py-2 text-gray-200 backdrop-blur-md">
-                    <FiCpu className="text-red-500" size={14} />
-                    <span className="font-semibold">{game.developer}</span>
+                {/* Balanced Game Title */}
+                <h1 className="text-2xl font-black uppercase leading-tight tracking-tight text-white drop-shadow-md sm:text-3xl lg:text-4xl">
+                  {game.title}
+                </h1>
+
+                {/* Quick Badges: Rating, Release Date, Developer & Platforms */}
+                <div className="flex flex-wrap items-center gap-2.5 pt-0.5 text-xs sm:text-sm">
+                  {game.rating != null && (
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-yellow-400/30 bg-black/70 px-3 py-1.5 backdrop-blur-md">
+                      <FiStar className="fill-yellow-400 text-yellow-400" size={14} />
+                      <span className="font-black text-yellow-400">
+                        {Number(game.rating).toFixed(1)}
+                      </span>
+                      <span className="text-xs text-gray-400">/ 10</span>
+                    </div>
+                  )}
+
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-black/65 px-3 py-1.5 text-gray-200 backdrop-blur-md">
+                    <FiCalendar className="text-red-500" size={13} />
+                    <span className="font-semibold">{formattedReleaseDate}</span>
                   </div>
-                )}
+
+                  {game.developer && (
+                    <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-black/65 px-3 py-1.5 text-gray-200 backdrop-blur-md">
+                      <FiCpu className="text-red-500" size={13} />
+                      <span className="font-semibold">{game.developer}</span>
+                    </div>
+                  )}
+
+                  {game.platforms.map((platform) => (
+                    <Link
+                      key={platform}
+                      href={`/games?platform=${platform}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/65 px-3 py-1.5 text-xs font-semibold text-gray-200 backdrop-blur-md transition hover:border-red-500/60 hover:bg-red-500/15 hover:text-white"
+                    >
+                      <span className="text-red-500">{getPlatformIcon(platform)}</span>
+                      {PLATFORM_LABELS[platform] || platform.toUpperCase()}
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
-
-      {/* ─── PLATFORM RIBBON BAR ──────────────────────────────────────── */}
-      {game.platforms.length > 0 && (
-        <div className="border-b border-white/10 bg-[#0b0f17]">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2.5 px-4 py-3.5 sm:px-6 lg:px-10">
-            <span className="mr-2 text-[11px] font-black uppercase tracking-widest text-gray-400">
-              Platforms:
-            </span>
-            {game.platforms.map((platform) => (
-              <Link
-                key={platform}
-                href={`/games?platform=${platform}`}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-gray-200 transition hover:border-red-500/50 hover:bg-red-500/10 hover:text-white"
-              >
-                <span className="text-red-500">{getPlatformIcon(platform)}</span>
-                {PLATFORM_LABELS[platform] || platform.toUpperCase()}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* ─── MAIN CONTENT + GAME INFO SIDEBAR ────────────────────────── */}
       <div className="mx-auto mt-10 grid max-w-[1440px] grid-cols-1 items-start gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-10">
@@ -646,6 +660,80 @@ export default async function GameDetailsPage({ params }: Props) {
           {/* Screenshots Gallery */}
           <GameScreenshotsGallery screenshots={game.screenshots} title={game.title} />
 
+          {/* System Requirements (Minimum + Recommended or Minimum Only) */}
+          {(() => {
+            const reqFields = [
+              { key: 'os', label: 'OS' },
+              { key: 'processor', label: 'Processor' },
+              { key: 'memory', label: 'Memory' },
+              { key: 'graphics', label: 'Graphics' },
+              { key: 'storage', label: 'Storage' },
+              { key: 'directX', label: 'DirectX' },
+            ] as const
+
+            const minEntries = reqFields
+              .map(({ key, label }) => ({
+                label,
+                value: game.minRequirements?.[key]?.trim() || '',
+              }))
+              .filter((r) => Boolean(r.value))
+
+            const recEntries = reqFields
+              .map(({ key, label }) => ({
+                label,
+                value: game.recRequirements?.[key]?.trim() || '',
+              }))
+              .filter((r) => Boolean(r.value))
+
+            if (minEntries.length === 0 && recEntries.length === 0) return null
+
+            const hasBoth = minEntries.length > 0 && recEntries.length > 0
+
+            return (
+              <section className="rounded-2xl border border-white/10 bg-[#0d1118] p-6 sm:p-8">
+                <h2 className="mb-6 flex items-center gap-2.5 text-base font-black uppercase tracking-wider text-white sm:text-lg">
+                  <span className="inline-block h-5 w-1 rounded-full bg-red-500" />
+                  <FiCpu className="text-red-500" />
+                  System Requirements
+                </h2>
+
+                <div className={`grid grid-cols-1 gap-6 ${hasBoth ? 'md:grid-cols-2' : ''}`}>
+                  {minEntries.length > 0 && (
+                    <div className="rounded-xl border border-white/10 bg-[#090c12] p-5">
+                      <h3 className="mb-4 text-xs font-black uppercase tracking-widest text-red-400">
+                        Minimum Requirements
+                      </h3>
+                      <dl className="divide-y divide-white/10 text-sm">
+                        {minEntries.map(({ label, value }) => (
+                          <div key={`min-${label}`} className="flex justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+                            <dt className="text-gray-400">{label}</dt>
+                            <dd className="text-right font-medium text-white">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
+
+                  {recEntries.length > 0 && (
+                    <div className="rounded-xl border border-white/10 bg-[#090c12] p-5">
+                      <h3 className="mb-4 text-xs font-black uppercase tracking-widest text-emerald-400">
+                        Recommended Requirements
+                      </h3>
+                      <dl className="divide-y divide-white/10 text-sm">
+                        {recEntries.map(({ label, value }) => (
+                          <div key={`rec-${label}`} className="flex justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+                            <dt className="text-gray-400">{label}</dt>
+                            <dd className="text-right font-medium text-white">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )
+          })()}
+
           {/* Similar Games You May Like */}
           {game.similarGames.length > 0 && (
             <section className="rounded-2xl border border-white/10 bg-[#0d1118] p-6 sm:p-8">
@@ -666,30 +754,9 @@ export default async function GameDetailsPage({ params }: Props) {
           )}
         </div>
 
-        {/* RIGHT SIDEBAR: Landscape Thumbnail + Required Game Info Card */}
+        {/* RIGHT SIDEBAR: Required Game Info Card */}
         <aside className="space-y-6 lg:sticky lg:top-24">
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#0d1118]">
-            {/* Compact Landscape Cover Thumbnail at top of Game Info Card */}
-            <div className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-black">
-              <GameSidebarThumbnail
-                thumbnailUrl={game.sidebarThumbnailUrl}
-                cloudinaryPublicId={game.cloudinaryPublicId}
-                title={game.title}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0d1118] via-transparent to-transparent opacity-60" />
-              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between">
-                <span className="rounded bg-black/75 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-red-400 backdrop-blur-sm">
-                  Game Info
-                </span>
-                {game.rating != null && (
-                  <span className="inline-flex items-center gap-1 rounded bg-black/75 px-2.5 py-1 text-xs font-black text-yellow-400 backdrop-blur-sm">
-                    <FiStar className="fill-yellow-400 text-yellow-400" size={12} />
-                    {Number(game.rating).toFixed(1)} / 10
-                  </span>
-                )}
-              </div>
-            </div>
-
             <div className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
                 <span className="inline-block h-4 w-1 rounded-full bg-red-500" />

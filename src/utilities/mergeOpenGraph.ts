@@ -49,14 +49,6 @@ export function resolveOgImage(media?: MediaLike): string {
 const defaultOpenGraph: Metadata['openGraph'] = {
   type: 'website',
   description: DEFAULT_OG_DESCRIPTION,
-  images: [
-    {
-      url: DEFAULT_OG_IMAGE,
-      width: 1200,
-      height: 630,
-      alt: DEFAULT_OG_TITLE,
-    },
-  ],
   siteName: 'KPWiki',
   title: DEFAULT_OG_TITLE,
   url: SITE_URL,
@@ -66,7 +58,6 @@ export const mergeOpenGraph = (og?: Metadata['openGraph']): Metadata['openGraph'
   return {
     ...defaultOpenGraph,
     ...og,
-    images: og?.images ? og.images : defaultOpenGraph.images,
   }
 }
 
@@ -84,7 +75,7 @@ export function buildPageMetadata({
   type?: 'website' | 'article'
 }): Metadata {
   const url = toAbsoluteUrl(path) || SITE_URL
-  const ogImage = resolveOgImage(image)
+  const explicitImage = image ? resolveOgImage(image) : null
 
   return {
     title,
@@ -98,20 +89,24 @@ export function buildPageMetadata({
       title,
       description,
       url,
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: title,
-        },
-      ],
+      ...(explicitImage
+        ? {
+            images: [
+              {
+                url: explicitImage,
+                width: 1200,
+                height: 630,
+                alt: title,
+              },
+            ],
+          }
+        : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [ogImage],
+      ...(explicitImage ? { images: [explicitImage] } : {}),
     },
   }
 }

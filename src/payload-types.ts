@@ -73,6 +73,7 @@ export interface Config {
     categories: Category;
     users: User;
     games: Game;
+    'contact-submissions': ContactSubmission;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -96,6 +97,7 @@ export interface Config {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     games: GamesSelect<false> | GamesSelect<true>;
+    'contact-submissions': ContactSubmissionsSelect<false> | ContactSubmissionsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -896,6 +898,11 @@ export interface Game {
    */
   bannerImage?: (string | null) | Media;
   /**
+   * Used for game cards on /games and the poster card on the Game Details page (falls back to Cover/Banner if empty).
+   */
+  posterUrl?: string | null;
+  posterImage?: (string | null) | Media;
+  /**
    * Used for the small thumbnail in the Game Info sidebar and on All Games / Home cards.
    */
   coverUrl?: string | null;
@@ -907,6 +914,22 @@ export interface Game {
         id?: string | null;
       }[]
     | null;
+  minRequirements?: {
+    os?: string | null;
+    processor?: string | null;
+    memory?: string | null;
+    graphics?: string | null;
+    storage?: string | null;
+    directX?: string | null;
+  };
+  recRequirements?: {
+    os?: string | null;
+    processor?: string | null;
+    memory?: string | null;
+    graphics?: string | null;
+    storage?: string | null;
+    directX?: string | null;
+  };
   /**
    * Link other games from your database (e.g. sequels, same franchise, or curated picks).
    */
@@ -948,6 +971,22 @@ export interface Game {
    * Automatically checked when scored by AI.
    */
   curatedByAi?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contact-submissions".
+ */
+export interface ContactSubmission {
+  id: string;
+  name: string;
+  email: string;
+  topic: string;
+  missingGameTitle?: string | null;
+  platform?: string | null;
+  message: string;
+  status?: ('new' | 'reviewed' | 'resolved') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1164,6 +1203,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'games';
         value: string | Game;
+      } | null)
+    | ({
+        relationTo: 'contact-submissions';
+        value: string | ContactSubmission;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1617,6 +1660,8 @@ export interface GamesSelect<T extends boolean = true> {
   genres?: T;
   bannerUrl?: T;
   bannerImage?: T;
+  posterUrl?: T;
+  posterImage?: T;
   coverUrl?: T;
   coverImage?: T;
   cloudinaryPublicId?: T;
@@ -1625,6 +1670,26 @@ export interface GamesSelect<T extends boolean = true> {
     | {
         url?: T;
         id?: T;
+      };
+  minRequirements?:
+    | T
+    | {
+        os?: T;
+        processor?: T;
+        memory?: T;
+        graphics?: T;
+        storage?: T;
+        directX?: T;
+      };
+  recRequirements?:
+    | T
+    | {
+        os?: T;
+        processor?: T;
+        memory?: T;
+        graphics?: T;
+        storage?: T;
+        directX?: T;
       };
   relatedGames?: T;
   similarGames?:
@@ -1646,6 +1711,21 @@ export interface GamesSelect<T extends boolean = true> {
   featured?: T;
   curatedScore?: T;
   curatedByAi?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contact-submissions_select".
+ */
+export interface ContactSubmissionsSelect<T extends boolean = true> {
+  name?: T;
+  email?: T;
+  topic?: T;
+  missingGameTitle?: T;
+  platform?: T;
+  message?: T;
+  status?: T;
   updatedAt?: T;
   createdAt?: T;
 }

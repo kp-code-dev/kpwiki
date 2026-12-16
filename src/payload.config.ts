@@ -12,6 +12,7 @@ import { Pages } from './collections/Pages'
 import { Posts } from './collections/Posts'
 import { Users } from './collections/Users'
 import { Games } from './collections/Games'
+import { ContactSubmissions } from './collections/ContactSubmissions'
 import { getServerSideURL } from './utilities/getURL'
 import { Categories } from './collections/Categories'
 import { defaultLexical } from '@/fields/defaultLexical'
@@ -74,7 +75,7 @@ export default buildConfig({
       dbName: 'kp-wiki',
     },
   }),
-  collections: [Pages, Posts, Media, Categories, Users, Games],
+  collections: [Pages, Posts, Media, Categories, Users, Games, ContactSubmissions],
   cors: [getServerSideURL()].filter(Boolean),
   globals: [Header, Footer],
   plugins: [

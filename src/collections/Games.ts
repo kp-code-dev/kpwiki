@@ -197,6 +197,21 @@ export const Games: CollectionConfig = {
               },
             },
             {
+              name: 'posterUrl',
+              type: 'text',
+              label: 'Poster Image URL (Portrait Card / Detail Poster)',
+              admin: {
+                description:
+                  'Used for game cards on /games and the poster card on the Game Details page (falls back to Cover/Banner if empty).',
+              },
+            },
+            {
+              name: 'posterImage',
+              type: 'upload',
+              relationTo: 'media',
+              label: 'Custom Poster Image Upload (Optional Override)',
+            },
+            {
               name: 'coverUrl',
               type: 'text',
               label: 'Thumbnail / Card Cover URL (IGDB)',
@@ -230,6 +245,67 @@ export const Games: CollectionConfig = {
                   type: 'text',
                   label: 'Screenshot Image URL',
                   required: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'System Requirements',
+          fields: [
+            {
+              name: 'minRequirements',
+              type: 'group',
+              label: 'Minimum System Requirements',
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'os', type: 'text', label: 'OS', admin: { width: '50%' } },
+                    { name: 'processor', type: 'text', label: 'Processor (CPU)', admin: { width: '50%' } },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'memory', type: 'text', label: 'Memory (RAM)', admin: { width: '50%' } },
+                    { name: 'graphics', type: 'text', label: 'Graphics (GPU)', admin: { width: '50%' } },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'storage', type: 'text', label: 'Storage', admin: { width: '50%' } },
+                    { name: 'directX', type: 'text', label: 'DirectX', admin: { width: '50%' } },
+                  ],
+                },
+              ],
+            },
+            {
+              name: 'recRequirements',
+              type: 'group',
+              label: 'Recommended System Requirements',
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'os', type: 'text', label: 'OS', admin: { width: '50%' } },
+                    { name: 'processor', type: 'text', label: 'Processor (CPU)', admin: { width: '50%' } },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'memory', type: 'text', label: 'Memory (RAM)', admin: { width: '50%' } },
+                    { name: 'graphics', type: 'text', label: 'Graphics (GPU)', admin: { width: '50%' } },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'storage', type: 'text', label: 'Storage', admin: { width: '50%' } },
+                    { name: 'directX', type: 'text', label: 'DirectX', admin: { width: '50%' } },
+                  ],
                 },
               ],
             },

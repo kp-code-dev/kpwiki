@@ -79,6 +79,10 @@ const genreOptions = [
 ]
 
 function getPortraitCover(game: Game): string | null {
+  if (game.posterImage && typeof game.posterImage === 'object' && game.posterImage.url) {
+    return game.posterImage.url
+  }
+  if (game.posterUrl) return game.posterUrl
   if (game.coverUrl) return game.coverUrl
   if (game.bannerUrl) return game.bannerUrl
   if (game.screenshots?.[0]?.url) return game.screenshots[0].url
@@ -125,6 +129,7 @@ export default function GamesPageClient({
   const [searchInput, setSearchInput] = useState(urlQ)
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [modalOpen, setModalOpen] = useState(false)
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
   const [showBackToTop, setShowBackToTop] = useState(false)
 
   useEffect(() => {
@@ -246,8 +251,8 @@ export default function GamesPageClient({
     <main className="min-h-screen bg-[#07090e] px-4 py-8 text-white sm:px-6 lg:px-10">
       <div className="mx-auto max-w-[1440px]">
         <div className="grid items-start gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-          {/* ─── LEFT SIDEBAR (STICKY ON DESKTOP) ────────────────────── */}
-          <aside className="order-2 space-y-7 lg:order-1 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-2">
+          {/* ─── LEFT SIDEBAR (DESKTOP ONLY — MOBILE USES SLIDE-OVER DRAWER) ─── */}
+          <aside className="hidden space-y-7 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-2">
             {/* Categories */}
             <section>
               <div className="mb-3 flex items-center gap-2">
@@ -386,7 +391,7 @@ export default function GamesPageClient({
           </aside>
 
           {/* ─── MAIN CONTENT ─────────────────────────────────────────── */}
-          <section className="order-1 min-w-0 lg:order-2">
+          <section className="min-w-0">
             {/* Hero Banner */}
             <div className="relative mb-6 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1118] px-6 py-8 sm:px-8 sm:py-10">
               <Image
@@ -432,10 +437,33 @@ export default function GamesPageClient({
               </form>
 
               <div className="flex flex-wrap items-center gap-2">
+                {/* Mobile Slide-Over Filters Drawer Trigger */}
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterOpen(true)}
+                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#10141d] px-4 py-3 text-sm font-semibold text-gray-200 transition hover:border-red-500 lg:hidden"
+                >
+                  <FiSliders size={15} className="text-red-500" />
+                  Filters
+                  {(selectedPlatforms.length +
+                    selectedGenres.length +
+                    activeAdvancedFilters +
+                    (selectedCategory !== 'all' ? 1 : 0)) >
+                    0 && (
+                    <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+                      {selectedPlatforms.length +
+                        selectedGenres.length +
+                        activeAdvancedFilters +
+                        (selectedCategory !== 'all' ? 1 : 0)}
+                    </span>
+                  )}
+                </button>
+
+                {/* Desktop Advanced Filters Modal Trigger */}
                 <button
                   type="button"
                   onClick={() => setModalOpen(true)}
-                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#10141d] px-4 py-3 text-sm text-gray-200 transition hover:border-red-500"
+                  className="hidden items-center gap-2 rounded-xl border border-white/10 bg-[#10141d] px-4 py-3 text-sm text-gray-200 transition hover:border-red-500 lg:flex"
                 >
                   <FiSliders size={15} />
                   Filters
@@ -665,6 +693,183 @@ export default function GamesPageClient({
           </section>
         </div>
       </div>
+
+      {/* Mobile Slide-Over Filter Drawer */}
+      {mobileFilterOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileFilterOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Filter Games"
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full max-w-sm flex-col border-l border-white/10 bg-[#0d1118] text-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider">
+                <FiSliders className="text-red-500" size={16} />
+                Filter Games
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(false)}
+                aria-label="Close filters"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-white/10 hover:text-white"
+              >
+                <FiX size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+              {/* Categories */}
+              <div>
+                <p className="mb-2.5 text-xs font-black uppercase tracking-widest text-gray-300">
+                  Categories
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {categories.map(({ label, slug, icon: Icon }) => (
+                    <button
+                      key={slug}
+                      type="button"
+                      onClick={() => updateParams({ category: slug === 'all' ? null : slug })}
+                      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+                        selectedCategory === slug
+                          ? 'border border-red-500/40 bg-red-500/15 font-bold text-red-400'
+                          : 'border border-white/10 bg-white/[0.03] text-gray-300'
+                      }`}
+                    >
+                      <Icon size={14} />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Platforms */}
+              <div>
+                <p className="mb-2.5 text-xs font-black uppercase tracking-widest text-gray-300">
+                  Platforms
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {platformOptions.map(({ label, value, icon: Icon }) => (
+                    <label
+                      key={value}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-gray-300"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedPlatforms.includes(value)}
+                        onChange={() => toggleMultiParam('platform', value, selectedPlatforms)}
+                        className="accent-red-500"
+                      />
+                      <Icon size={13} className="shrink-0 text-gray-400" />
+                      <span className="truncate">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Genres */}
+              <div>
+                <p className="mb-2.5 text-xs font-black uppercase tracking-widest text-gray-300">
+                  Genres
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {genreOptions.map(({ label, icon: Icon }) => (
+                    <label
+                      key={label}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-gray-300"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedGenres.includes(label)}
+                        onChange={() => toggleMultiParam('genre', label, selectedGenres)}
+                        className="accent-red-500"
+                      />
+                      <Icon size={13} className="shrink-0 text-gray-400" />
+                      <span className="truncate">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Advanced Filters */}
+              <div className="space-y-3 border-t border-white/10 pt-4">
+                <p className="text-xs font-black uppercase tracking-widest text-gray-300">
+                  More Filters
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="number"
+                    placeholder="Year (e.g. 2024)"
+                    value={releaseYear}
+                    onChange={(e) => setReleaseYear(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#090c12] px-3 py-2 text-xs text-white outline-none focus:border-red-500"
+                  />
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="10"
+                    placeholder="Min Rating (0-10)"
+                    value={minRating}
+                    onChange={(e) => setMinRating(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#090c12] px-3 py-2 text-xs text-white outline-none focus:border-red-500"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Developer..."
+                  value={developer}
+                  onChange={(e) => setDeveloper(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#090c12] px-3 py-2 text-xs text-white outline-none focus:border-red-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Publisher..."
+                  value={publisher}
+                  onChange={(e) => setPublisher(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#090c12] px-3 py-2 text-xs text-white outline-none focus:border-red-500"
+                />
+                <label className="flex cursor-pointer items-center gap-2.5 text-xs text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={featuredOnly}
+                    onChange={(e) => setFeaturedOnly(e.target.checked)}
+                    className="accent-red-500"
+                  />
+                  Featured / Game of the Week only
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-4">
+              <button
+                type="button"
+                onClick={() => {
+                  resetAll()
+                  setMobileFilterOpen(false)
+                }}
+                className="rounded-lg border border-white/10 px-4 py-2.5 text-xs font-bold text-gray-300 hover:text-white"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  applyAdvancedFilters()
+                  setMobileFilterOpen(false)
+                }}
+                className="flex-1 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-red-500"
+              >
+                Show Results
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Advanced Filter Modal */}
       {modalOpen && (

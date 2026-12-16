@@ -1,6 +1,7 @@
 'use client'
 
 import { useHeaderTheme } from '@/providers/HeaderTheme'
+import { useTheme } from '@/providers/Theme'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import React, { useEffect, useRef, useState } from 'react'
@@ -43,7 +44,7 @@ const fallbackNav = [
 ]
 
 export const HeaderClient: React.FC<HeaderClientProps> = ({ data }) => {
-  const [theme, setTheme] = useState<string | null>(null)
+  const { theme, setTheme } = useTheme()
   const { headerTheme, setHeaderTheme } = useHeaderTheme()
   const pathname = usePathname()
   const router = useRouter()
@@ -88,16 +89,10 @@ export const HeaderClient: React.FC<HeaderClientProps> = ({ data }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
-  useEffect(() => {
-    if (headerTheme && headerTheme !== theme) setTheme(headerTheme)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerTheme])
-
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark'
     setTheme(nextTheme)
     setHeaderTheme(nextTheme)
-    document.documentElement.setAttribute('data-theme', nextTheme)
   }
 
   const handleSearchSubmit = (e: React.FormEvent) => {
