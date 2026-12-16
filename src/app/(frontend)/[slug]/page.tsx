@@ -57,6 +57,8 @@ export async function generateStaticParams() {
   return params
 }
 
+export const revalidate = 3600
+
 type Args = {
   params: Promise<{
     slug?: string
@@ -119,9 +121,17 @@ const queryPageBySlug = cache(async ({ slug }: { slug: string }) => {
   const result = await payload.find({
     collection: 'pages',
     draft,
+    depth: 1,
     limit: 1,
     pagination: false,
     overrideAccess: draft,
+    select: {
+      slug: true,
+      title: true,
+      hero: true,
+      layout: true,
+      meta: true,
+    },
     where: {
       slug: {
         equals: slug,

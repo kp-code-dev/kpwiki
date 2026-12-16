@@ -1,17 +1,23 @@
 import type { Metadata } from 'next'
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import configPromise from '@payload-config'
 import { getPayload, type Where } from 'payload'
+import { cache } from 'react'
 
 import type { Game, Media } from '@/payload-types'
 import {
   GameBannerHeroImage,
-  GameScreenshotsGallery,
   GameSidebarThumbnail,
-} from '@/components/Games/GameDetailMedia'
+} from '@/components/Games/GameDetailHero'
 import { fetchIGDBGameDetails, PLATFORM_LABELS, type MappedSimilarGame } from '@/utilities/igdb'
+import { SITE_URL, resolveOgImage } from '@/utilities/mergeOpenGraph'
+
+const GameScreenshotsGallery = dynamic(() =>
+  import('@/components/Games/GameDetailMedia').then((m) => m.GameScreenshotsGallery),
+)
 
 import {
   FiArrowLeft,
@@ -33,7 +39,7 @@ import {
 import { FaAndroid, FaApple, FaGamepad, FaPlaystation, FaWindows, FaXbox } from 'react-icons/fa'
 import { BsNintendoSwitch } from 'react-icons/bs'
 
-export const revalidate = 300
+export const revalidate = 3600
 
 type Props = {
   params: Promise<{
@@ -69,7 +75,7 @@ function resolveMediaUrl(mediaField?: (string | null) | Media): string | null {
   return null
 }
 
-async function resolveGameData(slug: string) {
+const resolveGameData = cache(async (slug: string) => {
   const payload = await getPayload({
     config: configPromise,
   })
@@ -83,24 +89,40 @@ async function resolveGameData(slug: string) {
     },
     depth: 1,
     limit: 1,
+    pagination: false,
+    select: {
+      title: true,
+      slug: true,
+      igdbId: true,
+      cloudinaryPublicId: true,
+      bannerUrl: true,
+      bannerImage: true,
+      coverUrl: true,
+      coverImage: true,
+      screenshots: true,
+      shortDescription: true,
+      storyline: true,
+      description: true,
+      releaseDate: true,
+      rating: true,
+      developer: true,
+      publisher: true,
+      franchise: true,
+      series: true,
+      genres: true,
+      platforms: true,
+      featured: true,
+      relatedGames: true,
+      similarGames: true,
+    },
   })
 
   const dbGame = result.docs[0] ?? null
 
   const needsIGDBEnrichment =
     !dbGame ||
-    !dbGame.bannerUrl ||
-    !dbGame.coverUrl ||
-    !dbGame.screenshots?.length ||
-    !dbGame.shortDescription ||
-    !dbGame.storyline ||
-    !dbGame.developer ||
-    !dbGame.publisher ||
-    !dbGame.releaseDate ||
-    !dbGame.genres?.length ||
-    !dbGame.platforms?.length ||
-    !dbGame.similarGames?.length ||
-    dbGame.rating == null
+    ((!dbGame.bannerUrl && !dbGame.coverUrl) &&
+      (!dbGame.shortDescription && !dbGame.storyline))
 
   const igdbGame = needsIGDBEnrichment
     ? await fetchIGDBGameDetails({
@@ -336,7 +358,7 @@ async function resolveGameData(slug: string) {
     featured: Boolean(dbGame?.featured),
     similarGames,
   }
-}
+})
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -348,14 +370,38 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     }
   }
 
+  const title = `${game.title} — Game Wiki, Story & Details`
+  const description =
+    game.summary || `Explore ${game.title} story, platforms, developer info, and screenshots.`
+  const ogImage = resolveOgImage(game.bannerCoverUrl || game.cardCoverUrl)
+  const url = `${SITE_URL}/games/${game.slug}`
+
   return {
-    title: `${game.title} — Game Wiki, Story & Details | KPWiki`,
-    description:
-      game.summary || `Explore ${game.title} story, platforms, developer info, and screenshots.`,
+    title,
+    description,
+    alternates: {
+      canonical: url,
+    },
     openGraph: {
+      type: 'article',
+      siteName: 'KPWiki',
       title: `${game.title} | KPWiki`,
-      description: game.summary || undefined,
-      images: game.bannerCoverUrl ? [{ url: game.bannerCoverUrl }] : undefined,
+      description,
+      url,
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: `${game.title} cover`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${game.title} | KPWiki`,
+      description,
+      images: [ogImage],
     },
   }
 }

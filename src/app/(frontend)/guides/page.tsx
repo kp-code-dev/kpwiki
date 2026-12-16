@@ -5,13 +5,16 @@ import configPromise from '@payload-config'
 import { GuidesClient, type GuideArticle } from './GuidesClient'
 import { GuidesSkeleton } from '@/components/Skeletons/PageSkeletons'
 
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
 export const revalidate = 120
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Gaming Guides, Walkthroughs & Pro Tips | KPWiki',
   description:
     'Master every game step-by-step with KPWiki walkthroughs, boss guides, beginner tips, optimal builds, and 100% completion checklists.',
-}
+  path: '/guides',
+})
 
 const CURATED_GUIDES: (Omit<GuideArticle, 'bannerUrl'> & { matchTitle: string })[] = [
   {

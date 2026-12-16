@@ -23,13 +23,16 @@ import {
 } from 'react-icons/fi'
 import { FaGamepad } from 'react-icons/fa'
 
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
 export const revalidate = 120
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'About KPWiki — Our Mission, Team & Gaming Encyclopedia',
   description:
     'Learn about KPWiki — your ultimate gaming database created for gamers, by gamers. Explore our mission, live database stats, and editorial team.',
-}
+  path: '/about',
+})
 
 const missionCards = [
   {

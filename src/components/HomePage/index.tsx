@@ -1,7 +1,6 @@
 import React from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { CldImage } from 'next-cloudinary'
 import type { Game, Media } from '@/payload-types'
 import {
   FaFire,
@@ -21,6 +20,8 @@ import { FiBookOpen, FiClock, FiCompass } from 'react-icons/fi'
 
 interface HomePageProps {
   games: Game[]
+  topRatedGames?: Game[]
+  guideGames?: Game[]
   featuredGame: Game | null
 }
 
@@ -97,6 +98,12 @@ function resolveMedia(media?: (string | null) | Media): string | null {
   return null
 }
 
+function getCloudinaryUrl(publicId: string, width = 800): string {
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+  if (!cloudName) return publicId
+  return `https://res.cloudinary.com/${cloudName}/image/upload/c_fill,g_auto,w_${width},f_auto,q_auto/${publicId}`
+}
+
 function getBannerUrl(game?: Game | null): string | null {
   if (!game) return null
   return (
@@ -105,7 +112,7 @@ function getBannerUrl(game?: Game | null): string | null {
     game.screenshots?.[0]?.url ||
     resolveMedia(game.coverImage) ||
     game.coverUrl ||
-    null
+    (game.cloudinaryPublicId ? getCloudinaryUrl(game.cloudinaryPublicId, 1280) : null)
   )
 }
 
@@ -116,7 +123,7 @@ function getCardCoverUrl(game?: Game | null): string | null {
     game.coverUrl ||
     resolveMedia(game.bannerImage) ||
     game.bannerUrl ||
-    null
+    (game.cloudinaryPublicId ? getCloudinaryUrl(game.cloudinaryPublicId, 640) : null)
   )
 }
 
@@ -124,26 +131,16 @@ function GameCardArtwork({
   game,
   landscape = false,
   className = '',
+  sizes = '(max-width: 640px) 46vw, 340px',
+  priority = false,
 }: {
   game: Game
   landscape?: boolean
   className?: string
+  sizes?: string
+  priority?: boolean
 }) {
   const src = landscape ? getBannerUrl(game) : getCardCoverUrl(game)
-
-  if (game.cloudinaryPublicId && !src) {
-    return (
-      <CldImage
-        src={game.cloudinaryPublicId}
-        alt={game.title}
-        fill
-        sizes="340px"
-        crop="fill"
-        gravity="auto"
-        className={`object-cover ${className}`}
-      />
-    )
-  }
 
   if (src) {
     return (
@@ -151,7 +148,10 @@ function GameCardArtwork({
         src={src}
         alt={game.title}
         fill
-        sizes="340px"
+        priority={priority}
+        loading={priority ? 'eager' : 'lazy'}
+        quality={75}
+        sizes={sizes}
         className={`object-cover ${className}`}
       />
     )
@@ -164,11 +164,17 @@ function GameCardArtwork({
   )
 }
 
-export function HomePage({ games, featuredGame }: HomePageProps) {
+export function HomePage({
+  games,
+  topRatedGames: topRatedProp,
+  guideGames: guideGamesProp,
+  featuredGame,
+}: HomePageProps) {
   const popularGames = games.slice(0, 7)
-  const topRatedGames = [...games]
-    .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0))
-    .slice(0, 4)
+  const topRatedGames =
+    topRatedProp ??
+    [...games].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0)).slice(0, 4)
+  const guideLookupGames = guideGamesProp ?? games
 
   const featuredHeroBanner = getBannerUrl(featuredGame)
 
@@ -186,22 +192,11 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
               alt={featuredGame!.title}
               fill
               priority
+              fetchPriority="high"
               loading="eager"
+              quality={75}
               sizes="100vw"
               className="object-cover object-center opacity-45"
-            />
-          </div>
-        ) : featuredGame?.cloudinaryPublicId ? (
-          <div className="absolute inset-0 z-0">
-            <CldImage
-              src={featuredGame.cloudinaryPublicId}
-              alt={featuredGame.title}
-              fill
-              priority
-              sizes="100vw"
-              crop="fill"
-              gravity="auto"
-              className="object-cover object-right opacity-40"
             />
           </div>
         ) : (
@@ -236,7 +231,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
                 </Link>
                 <Link
                   href="/guides"
-                  className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-gray-200 backdrop-blur-sm transition hover:border-red-500/60 hover:bg-red-500/10 hover:text-white sm:text-sm"
+                  className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-gray-200 transition hover:border-red-500/60 hover:bg-red-500/10 hover:text-white md:backdrop-blur-sm sm:text-sm"
                 >
                   BROWSE GUIDES
                 </Link>
@@ -246,13 +241,18 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
             {/* RIGHT — Game of the Week Card */}
             {featuredGame && (
               <div className="flex md:justify-end">
-                <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-[#0c1017]/90 p-4 shadow-2xl backdrop-blur-md">
+                <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-[#0c1017]/95 p-4 shadow-2xl md:bg-[#0c1017]/90 md:backdrop-blur-md">
                   <div className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-red-500">
                     <FaFire /> Game of the Week
                   </div>
 
                   <div className="relative mb-3.5 aspect-video overflow-hidden rounded-xl border border-white/10 bg-black/50">
-                    <GameCardArtwork game={featuredGame} landscape />
+                    <GameCardArtwork
+                      game={featuredGame}
+                      landscape
+                      priority
+                      sizes="320px"
+                    />
                   </div>
 
                   <p className="line-clamp-1 text-base font-bold text-white">
@@ -345,6 +345,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
                   <div className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/10 bg-white/5 transition group-hover:border-red-500/60">
                     <GameCardArtwork
                       game={game}
+                      sizes="(max-width: 640px) 46vw, (max-width: 1024px) 24vw, 190px"
                       className="transition duration-300 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
@@ -383,7 +384,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
 
       {/* ─── TOP RATED SPOTLIGHT (WIDE LANDSCAPE CARDS) ───────────── */}
       {topRatedGames.length > 0 && (
-        <section className="border-t border-white/10 bg-[#070a10] py-12">
+        <section className="border-t border-white/10 bg-[#070a10] py-12 [content-visibility:auto] [contain-intrinsic-size:1px_420px]">
           <div className="mx-auto max-w-[1440px] px-6 md:px-10">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-wider text-white">
@@ -410,6 +411,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
                     <GameCardArtwork
                       game={game}
                       landscape
+                      sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 330px"
                       className="transition duration-300 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
@@ -436,7 +438,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
       )}
 
       {/* ─── FEATURED GUIDES & WALKTHROUGHS PREVIEW ───────────────── */}
-      <section className="border-t border-white/10 py-12">
+      <section className="border-t border-white/10 py-12 [content-visibility:auto] [contain-intrinsic-size:1px_420px]">
         <div className="mx-auto max-w-[1440px] px-6 md:px-10">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-wider text-white">
@@ -454,7 +456,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {featuredGuidesPreview.map((guide) => {
-              const matchedGame = games.find(
+              const matchedGame = guideLookupGames.find(
                 (g) =>
                   g.slug === guide.gameSlug ||
                   g.title.toLowerCase().includes(guide.gameSlug.replace(/-/g, ' ')),
@@ -472,6 +474,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
                         <GameCardArtwork
                           game={matchedGame}
                           landscape
+                          sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 330px"
                           className="transition duration-300 group-hover:scale-105"
                         />
                       ) : (
@@ -504,7 +507,7 @@ export function HomePage({ games, featuredGame }: HomePageProps) {
       </section>
 
       {/* ─── FEATURES BAR ─────────────────────────────────────────── */}
-      <section className="border-t border-white/10 bg-white/[0.02] py-10">
+      <section className="border-t border-white/10 bg-white/[0.02] py-10 [content-visibility:auto] [contain-intrinsic-size:1px_240px]">
         <div className="mx-auto max-w-[1440px] px-6 md:px-10">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-4">
             {features.map((f) => (

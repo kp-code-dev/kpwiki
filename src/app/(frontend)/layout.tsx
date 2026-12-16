@@ -1,4 +1,5 @@
 import React from 'react'
+import Script from 'next/script'
 
 import { cn } from '@/utilities/ui'
 import type { Metadata } from 'next'
@@ -12,12 +13,17 @@ import { Footer } from '@/Footer/Component'
 import { AdminBar } from '@/components/AdminBar'
 import { Analytics } from '@vercel/analytics/next'
 import { InitTheme } from '@/providers/Theme/InitTheme'
-import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
+import {
+  DEFAULT_OG_DESCRIPTION,
+  DEFAULT_OG_IMAGE,
+  DEFAULT_OG_TITLE,
+  SITE_URL,
+  mergeOpenGraph,
+} from '@/utilities/mergeOpenGraph'
 
 import { SpeedInsights } from '@vercel/speed-insights/next'
 
 import './globals.css'
-import { getServerSideURL } from '@/utilities/getURL'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { isEnabled } = await draftMode()
@@ -25,46 +31,43 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html className={cn(GeistSans.variable, GeistMono.variable)} lang="en" suppressHydrationWarning>
       <head>
-        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGG4K58D" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-            `,
-          }}
-        />
-        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P3S49PQT" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-            `,
-          }}
-        />
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6961263690991258"
-          crossOrigin="anonymous"
-        />
         <InitTheme />
       </head>
       <body>
         <Providers>
-          <AdminBar
-            adminBarProps={{
-              preview: isEnabled,
-            }}
-          />
+          {isEnabled && (
+            <AdminBar
+              adminBarProps={{
+                preview: isEnabled,
+              }}
+            />
+          )}
 
           <Header />
           {children}
           <Footer />
         </Providers>
 
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-TGG4K58D"
+          strategy="afterInteractive"
+        />
+        <Script id="gtag-init-1" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-P3S49PQT"
+          strategy="afterInteractive"
+        />
+        <Script
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6961263690991258"
+          strategy="lazyOnload"
+          crossOrigin="anonymous"
+        />
         <Analytics />
         <SpeedInsights />
       </body>
@@ -73,20 +76,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 }
 
 export const metadata: Metadata = {
-  metadataBase: new URL(getServerSideURL()),
+  metadataBase: new URL(SITE_URL),
 
   title: {
-    default: 'Games | KP Wiki',
-    template: '%s | KP Wiki',
+    default: DEFAULT_OG_TITLE,
+    template: '%s | KPWiki',
   },
 
-  description: 'KP Wiki - Explore games, technology and digital entertainment.',
+  description: DEFAULT_OG_DESCRIPTION,
 
   openGraph: mergeOpenGraph(),
 
   twitter: {
     card: 'summary_large_image',
-    creator: '@payloadcms',
+    title: DEFAULT_OG_TITLE,
+    description: DEFAULT_OG_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
   },
 
   icons: {

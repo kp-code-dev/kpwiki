@@ -8,13 +8,16 @@ import gamesCollage from '@/assets/games-college.png'
 import { FaAndroid, FaApple, FaChevronRight, FaPlaystation, FaWindows, FaXbox } from 'react-icons/fa'
 import { BsNintendoSwitch } from 'react-icons/bs'
 
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
 export const revalidate = 120
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Gaming Platforms — PC, PlayStation, Xbox, Switch & Mobile | KPWiki',
   description:
     'Browse games by platform on KPWiki across PC (Windows), PlayStation 5, PlayStation 4, Xbox Series X|S, Xbox One, Nintendo Switch, Android, and iOS.',
-}
+  path: '/platforms',
+})
 
 const PLATFORMS = [
   {

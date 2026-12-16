@@ -1,11 +1,14 @@
 import type { Metadata } from 'next'
 import { LegalDocumentLayout, type LegalSection } from '@/components/Legal/LegalDocumentLayout'
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'DMCA Policy — Copyright & Takedown Procedures | KPWiki',
   description:
     'KPWiki respects intellectual property rights and complies with the Digital Millennium Copyright Act (DMCA). Review our copyright notice and takedown process.',
-}
+  path: '/dmca-policy',
+})
 
 const DMCA_SECTIONS: LegalSection[] = [
   {

@@ -16,11 +16,14 @@ import {
 } from 'react-icons/fi'
 import { FaGamepad } from 'react-icons/fa'
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'Sitemap — Complete Website Directory | KPWiki',
   description:
     'Explore the full structure of KPWiki. Quickly jump to All Games, Platforms, Gaming Guides, FAQs, About, Legal Policies, and XML sitemaps.',
-}
+  path: '/sitemap',
+})
 
 const sitemapTree = [
   {

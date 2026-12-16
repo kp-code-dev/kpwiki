@@ -1,11 +1,14 @@
 import type { Metadata } from 'next'
 import { LegalDocumentLayout, type LegalSection } from '@/components/Legal/LegalDocumentLayout'
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'Privacy Policy | KPWiki',
   description:
     'Read the KPWiki Privacy Policy to understand how we collect, use, and protect your personal information when browsing our gaming encyclopedia.',
-}
+  path: '/privacy-policy',
+})
 
 const PRIVACY_SECTIONS: LegalSection[] = [
   {

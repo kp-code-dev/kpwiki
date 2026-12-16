@@ -7,13 +7,16 @@ import type { Game } from '@/payload-types'
 import GamesPageClient from '@/components/Games/GamesPageClient'
 import { GamesCatalogSkeleton } from '@/components/Skeletons/PageSkeletons'
 
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'All Games — Browse & Filter Game Database | KPWiki',
   description:
     'Browse, search, and filter all video games on KPWiki by platform, genre, release year, developer, and IGDB rating.',
-}
+  path: '/games',
+})
 
 const PAGE_SIZE = 50
 

@@ -15,11 +15,14 @@ import {
   FiShield,
 } from 'react-icons/fi'
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/utilities/mergeOpenGraph'
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'Help Center — Support, Navigation & Wiki Tips | KPWiki',
   description:
     'Welcome to the KPWiki Help Center. Learn how to search games, filter platforms, read walkthrough guides, and contact our support team.',
-}
+  path: '/help-center',
+})
 
 const helpTopics = [
   {
