@@ -1,8 +1,7 @@
-import { getServerSideSitemap } from 'next-sitemap'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 function getSiteUrl(): string {
   const raw =
@@ -12,6 +11,15 @@ function getSiteUrl(): string {
       : 'https://kpwiki.vercel.app')
   const trimmed = raw.replace(/\/+$/, '')
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
 }
 
 export async function GET() {
@@ -46,12 +54,21 @@ export async function GET() {
     docs = results.docs
   }
 
-  const sitemap = docs
+  const urls = docs
     .filter((game) => Boolean(game?.slug))
-    .map((game) => ({
-      loc: `${SITE_URL}/games/${game.slug}`,
-      lastmod: game.updatedAt ? new Date(game.updatedAt).toISOString() : dateFallback,
-    }))
+    .map((game) => {
+      const loc = escapeXml(`${SITE_URL}/games/${game.slug}`)
+      const lastmod = game.updatedAt ? new Date(game.updatedAt).toISOString() : dateFallback
+      return `<url><loc>${loc}</loc><lastmod>${lastmod}</lastmod></url>`
+    })
+    .join('')
 
-  return getServerSideSitemap(sitemap)
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`
+
+  return new Response(xml, {
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+    },
+  })
 }
